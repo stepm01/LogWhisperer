@@ -62,7 +62,7 @@ Results are updated at the end of every sprint.
 | Name | GitHub | Scrum role | Focus area |
 |---|---|---|---|
 | Stepan | [@stepm01](https://github.com/stepm01) | Product Owner | Product, ML |
-| Gantamir | @Gantaaa (https://github.com/Gantaaa) | Scrum Master, Sprint 1 | [area] |
+| Gantamir | [@Gantaaa](https://github.com/Gantaaa) | Scrum Master, Sprint 1 | [area] |
 | Andre | @Andre-831 (https://github.com/Andre-831) | Scrum Master, Sprint 2 | [area] |
 | Austin | @austinlien (https://github.com/austinlien) | Scrum Master, Sprint 3 | [area] |
 | Stanley | @stanleys12 (https://github.com/stanleys12) | Scrum Master, Sprint 4 | [area] |
