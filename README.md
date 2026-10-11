@@ -1,1 +1,112 @@
-# LogWhisperer
+<p align="center">
+  <img src="docs/logo.svg" width="96" alt="LogWhisperer logo">
+</p>
+
+<h1 align="center">LogWhisperer</h1>
+
+<p align="center"><b>Ask your logs what went wrong.</b></p>
+
+<p align="center">CSE 115A · Introduction to Software Engineering · UC Santa Cruz · Fall 2026</p>
+
+---
+
+## The problem
+
+When a large system breaks, engineers dig through millions of lines of log files to find out why. It is slow, and the one line that matters is easy to miss.
+
+## What LogWhisperer does
+
+A web app where you upload system logs and it:
+
+1. **Finds the weird stuff.** A model we train ourselves flags unusual log activity.
+2. **Answers questions in plain English.** Ask *"what errors happened between 2 and 3 pm?"* and get an answer, with the log lines that prove it.
+3. **Shows it on a dashboard.** Charts of what went wrong and when.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Log file upload] --> B[Parser<br/>raw lines to templates]
+    B --> C[(OpenSearch<br/>log store)]
+    C --> D[Anomaly detector<br/>trained model]
+    C --> E[Query agent<br/>question to search]
+    D --> F[Dashboard]
+    E --> F
+    U[Engineer asks a question] --> E
+```
+
+- **Parser:** groups raw log lines into templates so they can be searched and counted.
+- **Anomaly detector:** a baseline model first, then a trained sequence model, scored on labeled data.
+- **Query agent:** an LLM turns a plain-English question into an OpenSearch query and cites the log lines it used.
+- **Dashboard:** log browser, filters, charts over time, and the question box.
+
+## Data
+
+We use real, public log datasets from [Loghub](https://github.com/logpai/loghub):
+
+- **HDFS:** logs from a Hadoop file system, with failures labeled by experts.
+- **BGL:** logs from the Blue Gene/L supercomputer, used to test whether our model works on a second format.
+
+## How we measure it
+
+Every claim about LogWhisperer comes with a number:
+
+- **Anomaly detection:** precision, recall and F1 on a held-out test set, compared with published baselines.
+- **Question answering:** accuracy on a hand-written set of 100+ questions with verified answers.
+- **Stretch goal:** a small open model fine-tuned to write the queries, compared with a commercial API on accuracy, speed and cost.
+
+Results are updated at the end of every sprint.
+
+## Team
+
+| Name | GitHub | Scrum role | Focus area |
+|---|---|---|---|
+| Stepan | [@stepm01](https://github.com/stepm01) | Product Owner | Product, ML |
+| Gantamir | [@Gantaaa] | Scrum Master, Sprint 1 | [area] |
+| Andre | [@Andre-831] | Scrum Master, Sprint 2 | [area] |
+| Austin | [@austinlien] | Scrum Master, Sprint 3 | [area] |
+| Stanley | [@stanleys12] | Scrum Master, Sprint 4 | [area] |
+
+## How we work
+
+We follow Scrum, as taught in CSE 115A:
+
+- **Four two-week sprints**, one release at the end of the quarter.
+- **Product backlog:** GitHub issues labeled `user-story`, prioritized `must` / `should` / `could` / `wont`.
+- **Sprint plan:** issues labeled `sprint-1` to `sprint-4`, tracked on the Scrum board (To Do / In Progress / Done, plus `blocked`).
+- **Three stand-ups a week**, face to face.
+- **Every change goes through a reviewed pull request.** The PR template holds our Definition of Done.
+- **Team rules:** `docs/working-agreements.md` (being written in Sprint 1, see #13).
+
+## Roadmap (draft, to be confirmed in planning poker)
+
+| Sprint | Goal | Stories |
+|---|---|---|
+| 1 | Upload, browse and filter logs, plus project setup | #1, #2, setup #11–#17 |
+| 2 | Flag unusual logs and answer plain-English questions | #3, #4 |
+| 3 | Charts over time, accuracy reporting, root-cause summaries | #5, #6, #7 |
+| 4 | Second log format, custom charts, fine-tuned model | #8, #9, #10 |
+
+**Out of scope for this release:** live streaming logs, user accounts, alerting.
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Backend | Python, FastAPI |
+| Storage and search | OpenSearch |
+| Machine learning | PyTorch, scikit-learn, Google Colab |
+| Language model | LLM API, plus a fine-tuned open model (stretch) |
+| Frontend | React |
+| Tooling | Docker Compose, GitHub Actions |
+
+## Getting started
+
+Setup instructions arrive with the project skeleton in Sprint 1 (#11). The goal is for `docker compose up` to start the whole app.
+
+## Contributing
+
+1. Pick a task from the Scrum board and put your name on it.
+2. Create a branch from `main`, for example `feature/12-ci-setup`.
+3. Open a pull request, fill in the template, and get one teammate's review.
+4. Merge only when CI passes and the Definition of Done is checked.
