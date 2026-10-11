@@ -1,0 +1,106 @@
+# Training models
+
+How we train, share and compare models as a team. Read this before your first training run.
+
+## The short version
+
+Everyone trains from the **same code** on the **same data split**. Each run is a separate experiment. All results go to **one shared dashboard**, model files go to **Hugging Face** (not Git), and the run with the best test score becomes the model the app uses.
+
+```mermaid
+flowchart LR
+    A[Shared code + config<br/>in this repo] --> B[Your training run<br/>Colab, Kaggle or RunPod]
+    S[Fixed data split<br/>training/splits/] --> B
+    B --> C[Scores<br/>Weights & Biases]
+    B --> D[Model file<br/>Hugging Face]
+    C --> E[docs/results.md<br/>team picks the best]
+    D --> E
+    E --> F[App loads the<br/>current best model]
+```
+
+## Step by step: running an experiment
+
+1. **Make a branch**, for example `train/lstm-window-20`.
+2. **Copy the config template:** `cp training/configs/example.yaml training/configs/lstm_window20.yaml`. Change only what you're testing and give the run a unique `run_name`.
+3. **Run training** with one command (the script is built in #17 and #3):
+   `python training/train.py --config training/configs/lstm_window20.yaml`
+4. **The run logs itself** to our Weights & Biases project: settings, code version, and scores.
+5. **Upload the model file** to our private Hugging Face repo, named after the run.
+6. **Add a row to [`docs/results.md`](../docs/results.md)** with the scores and both links.
+7. **Open a pull request** with your config and results row. Teammates review it like any other code.
+
+## FAQ
+
+### Do we train on top of each other's models?
+
+No. Every run starts fresh from the shared code and data. If person B trained on top of person A's model:
+
+- you couldn't tell whether B's change helped or A's head start did
+- one bad run would spoil every run after it
+- B would have to wait for A to finish
+
+Separate runs mean everyone can work at the same time, and the comparison is fair.
+
+### Is it ever OK to start from an existing model?
+
+Two cases:
+
+- **Fine-tuning the language model (#10).** You start from a public pretrained model (for example from Hugging Face), not from a teammate's run. Every fine-tuning run starts from the same base.
+- **A run crashed halfway.** Resume it from its own saved checkpoint, using the same config.
+
+### What is the "split" and why can't I change it?
+
+We divide each dataset into **train**, **validation** and **test** parts once, with a fixed random seed, and save the list in `training/splits/` (for example `hdfs_v1.json`).
+
+- **Train:** the model learns from it.
+- **Validation:** you use it to tune settings.
+- **Test:** used only for the final score. **Never train or tune on it.**
+
+If people used different splits, their scores wouldn't be comparable. If we ever need a new split, it gets a new version name (`hdfs_v2.json`) and old results stay tied to `v1`.
+
+### Why don't model files go in Git?
+
+Git is built for code, not big binary files. Model files can be hundreds of megabytes, and every version would stay in the repo's history forever and slow everyone down. Hugging Face model repos are made for this, keep versions, and can be private. `.gitignore` already blocks common model file types.
+
+### Where do I see everyone's results?
+
+- **Weights & Biases:** every run, with charts, settings and scores, side by side.
+- **[`docs/results.md`](../docs/results.md):** the short summary table, plus which model is currently used by the app.
+
+### How do we choose the model the app uses?
+
+The best score **on the test set of the same split** wins. For anomaly detection that's F1; for question answering it's accuracy on our evaluation questions. When two models are close and one is much slower or more expensive, the Product Owner makes the call and writes down why in `docs/results.md`.
+
+### Two of us want to try different ideas on the same model. How?
+
+Each of you makes your own config and runs it separately. The test score decides. That's the point of the setup.
+
+### Who trains what?
+
+Suggested split (the team confirms in sprint planning):
+
+- **Anomaly detector** (#3, #8): one person
+- **Fine-tuning the query model** (#10): another person
+
+### What computer should I train on?
+
+| Job | Where | Why |
+|---|---|---|
+| Anomaly detector (baseline, small sequence models) | Google Colab or Kaggle (free) | Small models; minutes to train |
+| Fine-tuning a language model (Sprint 4) | RunPod or another paid GPU | Needs a real GPU for hours |
+
+As far as we know, Kaggle gives about 30 free GPU hours per week. Check current limits.
+
+### Rules for RunPod
+
+- **Stop your pod when you're done.** It bills every hour it's running, even when idle.
+- **Upload the model to Hugging Face before you terminate the pod.** Files on a pod are deleted when it's terminated, unless you pay for a storage volume.
+- **Stay inside the team budget.** Agree on a cap before Sprint 4 and track spending in `docs/results.md`.
+- **Never put API keys in code or configs.** Use environment variables or a `.env` file, which is git-ignored.
+
+### My run's score doesn't match someone else's. Why?
+
+Check, in order: same split file? Same seed? Same code version (Weights & Biases records it)? Same config? Small differences between GPUs are normal; big ones mean one of those four is different.
+
+### Where do API keys and tokens go?
+
+In a `.env` file on your own machine or in Colab secrets. Never commit them. If a key gets committed by accident, tell the team and revoke it immediately; deleting the file doesn't remove it from Git history.
