@@ -18,6 +18,13 @@ LogWhisperer is a web app that reads system logs, spots what went wrong, and ans
 | Austin | @austinlien | #14 OpenSearch spike → #27 bulk indexing → #28 paginated endpoint → #32 filters → #33 filter tests |
 | Stanley | @stanleys12 | #21 frontend skeleton → #29 upload page → #30 log table → #34 filter bar → #35 count + empty state |
 
+**Issue names** follow one pattern: `Sprint N · Type – Title`.
+
+- **Story N**: a user story (Story 1 = US-1 in slides and older notes), with points at the end
+- **Task N.M**: task M of Story N (Task 1.4 belongs to Story 1)
+- **Setup N** / **Setup N.M**: project infrastructure (Setup 1.2 is part of Setup 1)
+- **Spike N**: time-boxed research
+
 User stories this sprint: **#1** (upload and browse) and **#2** (filter). Later sprints are in the backlog (issues labeled `sprint-2` to `sprint-4`); don't build them yet.
 
 ## Repository layout
