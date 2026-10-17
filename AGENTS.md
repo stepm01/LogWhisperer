@@ -169,7 +169,7 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 3. **At least one teammate reviews** before merging. CI must pass.
 4. **Never commit** secrets, `.env`, datasets, or model files (`.gitignore` covers the common cases).
 5. **Spikes** produce `spikes/<issue>-<name>/FINDINGS.md`: what you tried, what worked, what you recommend. Keep it short.
-6. **Move your issue on the Scrum board** (To Do → In Progress → Done) and mention blockers at stand-up.
+6. **Move your card on the Scrum board**: Sprint 1 → In Progress (when you start) → In Review (when your PR is open). It moves to Done on its own when the PR merges and closes the issue. Mention blockers at stand-up.
 
 ## Rules for AI agents
 
