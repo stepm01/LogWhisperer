@@ -1,0 +1,25 @@
+# Template for one training run.
+# Copy this file, rename it after your idea (e.g. lstm_window20.yaml),
+# and change only what you are testing. See training/README.md.
+
+run_name: example-baseline        # unique and short; also the model file name on Hugging Face
+owner: your-github-handle
+task: anomaly_detection           # anomaly_detection | query_generation
+dataset: hdfs                     # hdfs | bgl
+split_file: training/splits/hdfs_v1.json   # never edit a split after anyone has used it
+seed: 42
+
+model:
+  type: isolation_forest          # isolation_forest | pca | lstm | base model name for fine-tuning
+  params: {}                      # model-specific settings
+
+train:
+  epochs: 10
+  batch_size: 64
+  learning_rate: 0.001
+
+logging:
+  wandb_project: logwhisperer     # shared Weights & Biases project
+
+output:
+  hf_repo: TEAM/logwhisperer-models   # private Hugging Face repo; replace TEAM

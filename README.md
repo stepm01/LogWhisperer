@@ -55,7 +55,9 @@ Every claim about LogWhisperer comes with a number:
 - **Question answering:** accuracy on a hand-written set of 100+ questions with verified answers.
 - **Stretch goal:** a small open model fine-tuned to write the queries, compared with a commercial API on accuracy, speed and cost.
 
-Results are updated at the end of every sprint.
+Results are updated at the end of every sprint in [`docs/results.md`](docs/results.md).
+
+**Training a model?** Read [`training/README.md`](training/README.md) first. It explains how we share code, data splits, results and model files, with an FAQ.
 
 ## Team
 
