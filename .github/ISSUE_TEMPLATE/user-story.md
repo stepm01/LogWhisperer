@@ -1,7 +1,7 @@
 ---
 name: User story
 about: A product backlog item written from the user's point of view
-title: "US-<n> [<pts> pts] <short title>"
+title: "Sprint <n> · Story <n> – <short title> (<pts> pts)"
 labels: user-story, draft-estimate
 ---
 

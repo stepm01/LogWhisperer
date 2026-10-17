@@ -1,7 +1,7 @@
 ---
 name: Task, infrastructure or spike
 about: Setup work, research, or a task under a user story
-title: ""
+title: "Sprint <n> · Task <story>.<n> – <short title>"
 labels: ""
 ---
 

@@ -112,3 +112,5 @@ Setup instructions arrive with the project skeleton in Sprint 1 (#11). The goal 
 2. Create a branch from `main`, for example `feature/12-ci-setup`.
 3. Open a pull request, fill in the template, and get one teammate's review.
 4. Merge only when CI passes and the Definition of Done is checked.
+
+**Read [`AGENTS.md`](AGENTS.md) before you start.** It has the folder layout, data schemas, API contract and team rules. AI coding agents read it automatically. Sprint 1 starter prompts: [`docs/sprint-1-kickoff.md`](docs/sprint-1-kickoff.md).
