@@ -32,5 +32,8 @@ npm run build
 ## Layout
 
 - `src/api.ts`: typed client for the backend; response types match AGENTS.md
-- `src/App.tsx`: home page (checks `/api/health`)
+- `src/mocks.ts`: stand-ins for endpoints not merged yet (switch: `USE_MOCK_UPLOAD` in `api.ts`)
+- `src/router.ts`: tiny router: `/` (upload) and `/logs/<file_id>` (log table)
+- `src/pages/`: one component per page
+- `src/components/BackendStatus.tsx`: the backend indicator in the top bar (checks `/api/health`)
 - `src/index.css`: all styles; colors are variables at the top
