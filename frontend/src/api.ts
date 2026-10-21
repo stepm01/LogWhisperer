@@ -1,0 +1,115 @@
+/**
+ * Typed client for the LogWhisperer backend.
+ * Response types follow the HTTP API contract in AGENTS.md exactly.
+ */
+
+import { mockUploadLog } from './mocks'
+
+export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
+
+/**
+ * POST /api/logs/upload isn't merged yet (#25), so uploads use a mock with the
+ * same responses. Set this to false once the real endpoint is on main.
+ */
+const USE_MOCK_UPLOAD = true
+
+/** An error from the backend, carrying its `detail` message when it sent one. */
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+function unreachable(): ApiError {
+  return new ApiError(0, `Could not reach the server at ${API_URL}.`)
+}
+
+/** Reads FastAPI's `{"detail": "..."}` error body, if there is one. */
+function errorDetail(body: unknown, status: number): string {
+  if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
+    return body.detail
+  }
+  return `Request failed (${status}).`
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_URL}${path}`, init)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw unreachable()
+  }
+
+  if (!response.ok) {
+    let body: unknown = null
+    try {
+      body = await response.json()
+    } catch {
+      // Not JSON; fall back to the generic message.
+    }
+    throw new ApiError(response.status, errorDetail(body, response.status))
+  }
+
+  return (await response.json()) as T
+}
+
+export interface HealthResponse {
+  status: 'ok'
+}
+
+/** GET /api/health */
+export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return request<HealthResponse>('/api/health', { signal })
+}
+
+export interface UploadResponse {
+  file_id: string
+  filename: string
+  lines_total: number
+  lines_parsed: number
+  lines_unparsed: number
+}
+
+export interface UploadOptions {
+  /** Called with the fraction of the file sent so far, from 0 to 1. */
+  onProgress?: (fraction: number) => void
+  signal?: AbortSignal
+}
+
+/**
+ * POST /api/logs/upload
+ *
+ * Uses XMLHttpRequest rather than fetch because fetch can't report upload progress.
+ */
+export function uploadLog(file: File, options: UploadOptions = {}): Promise<UploadResponse> {
+  if (USE_MOCK_UPLOAD) return mockUploadLog(file, options)
+
+  const { onProgress, signal } = options
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_URL}/api/logs/upload`)
+    xhr.responseType = 'json'
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total)
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response as UploadResponse)
+      else reject(new ApiError(xhr.status, errorDetail(xhr.response, xhr.status)))
+    }
+    xhr.onerror = () => reject(unreachable())
+    xhr.onabort = () => reject(new DOMException('Upload cancelled.', 'AbortError'))
+
+    if (signal?.aborted) return reject(new DOMException('Upload cancelled.', 'AbortError'))
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+
+    const form = new FormData()
+    form.append('file', file)
+    xhr.send(form)
+  })
+}
