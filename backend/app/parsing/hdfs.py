@@ -20,7 +20,7 @@ def parse_line(line: str, line_no: int) -> ParsedLine:
     content = line.rstrip("\r\n")
     match = HDFS_LINE_PATTERN.fullmatch(content)
     if match is None:
-        return _unparsed_line(line, line_no)
+        return _unparsed_line(content, line_no)
 
     try:
         timestamp = datetime.strptime(
@@ -28,7 +28,7 @@ def parse_line(line: str, line_no: int) -> ParsedLine:
             "%y%m%d%H%M%S",
         )
     except ValueError:
-        return _unparsed_line(line, line_no)
+        return _unparsed_line(content, line_no)
 
     message = match["message"] or ""
     return ParsedLine(
@@ -38,7 +38,7 @@ def parse_line(line: str, line_no: int) -> ParsedLine:
         level=match["level"].upper(),
         component=match["component"],
         message=message,
-        raw=line,
+        raw=content,
         parsed=True,
         block_ids=BLOCK_ID_PATTERN.findall(message),
     )
