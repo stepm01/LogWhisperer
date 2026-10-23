@@ -3,7 +3,16 @@ import { getLogs, type LogsResponse, type UploadResponse } from '../api'
 import FilterBar from '../components/FilterBar'
 import LogTable from '../components/LogTable'
 import Pagination from '../components/Pagination'
-import { PAGE_SIZES, readParams, toLogsQuery, toSearchParams, type Filters, type LogParams } from '../logParams'
+import {
+  hasFilters,
+  NO_FILTERS,
+  PAGE_SIZES,
+  readParams,
+  toLogsQuery,
+  toSearchParams,
+  type Filters,
+  type LogParams,
+} from '../logParams'
 import { navigate, replaceSearch, useSearch } from '../router'
 
 /** Reads the upload result the upload page passed along, if this visit came from there. */
@@ -19,6 +28,26 @@ function uploadFromHistory(fileId: string): UploadResponse | null {
 /** Updates part of the page's URL state, starting from what the URL says now. */
 function updateParams(change: Partial<LogParams>) {
   replaceSearch(toSearchParams({ ...readParams(window.location.search), ...change }))
+}
+
+interface ResultCountProps {
+  total: number
+  page: number
+  pageSize: number
+  filtered: boolean
+}
+
+/** "Showing 51–100 of 1,234 matching lines", using `total` from the API. */
+function ResultCount({ total, page, pageSize, filtered }: ResultCountProps) {
+  const noun = `${filtered ? 'matching ' : ''}${total === 1 ? 'line' : 'lines'}`
+  if (total === 0) return <>0 {noun}</>
+  const first = (page - 1) * pageSize + 1
+  const last = Math.min(page * pageSize, total)
+  return (
+    <>
+      Showing {first.toLocaleString()}–{last.toLocaleString()} of <strong>{total.toLocaleString()}</strong> {noun}
+    </>
+  )
 }
 
 /** The latest finished request. `data` stays the last good page even if a later request failed. */
@@ -79,6 +108,7 @@ function LogsPage({ fileId }: { fileId: string }) {
   }
 
   const number = (n: number) => n.toLocaleString()
+  const filtered = hasFilters(filters)
 
   return (
     <>
@@ -133,22 +163,56 @@ function LogsPage({ fileId }: { fileId: string }) {
       {shown && (
         <>
           <div ref={toolbarRef} className="toolbar">
-            <label className="page-size">
-              Rows per page
-              <select value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
-                {PAGE_SIZES.map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Pagination page={Math.min(page, pageCount)} pageCount={pageCount} onChange={changePage} />
+            <p className="count" aria-live="polite">
+              <ResultCount
+                total={shown.total}
+                page={Math.min(page, pageCount)}
+                pageSize={pageSize}
+                filtered={filtered}
+              />
+            </p>
+            {shown.total > 0 && (
+              <div className="toolbar-controls">
+                <label className="page-size">
+                  Rows per page
+                  <select value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
+                    {PAGE_SIZES.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Pagination page={Math.min(page, pageCount)} pageCount={pageCount} onChange={changePage} />
+              </div>
+            )}
           </div>
 
-          <div className={`table-wrap${loading ? ' table-loading' : ''}`} aria-busy={loading}>
-            <LogTable items={shown.items} />
-          </div>
+          {shown.total > 0 ? (
+            <div className={`table-wrap${loading ? ' table-loading' : ''}`} aria-busy={loading}>
+              <LogTable items={shown.items} />
+            </div>
+          ) : (
+            <div className={`empty${loading ? ' table-loading' : ''}`} aria-busy={loading}>
+              {filtered ? (
+                <>
+                  <p className="empty-title">No lines match these filters.</p>
+                  <p>Try other words, more levels, or a wider time range.</p>
+                  <button type="button" onClick={() => changeFilters(NO_FILTERS)}>
+                    Clear filters
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="empty-title">No lines found for this file.</p>
+                  <p>It may have been empty, or the link may be out of date.</p>
+                  <button type="button" onClick={() => navigate('/')}>
+                    Upload a file
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
           {shown.items.length > 0 && (
             <div className="toolbar toolbar-bottom">
