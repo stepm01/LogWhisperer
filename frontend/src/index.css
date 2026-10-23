@@ -8,6 +8,7 @@
   --ok: #1a7f37;
   --error: #c4291c;
   --error-bg: #fdf1f0;
+  --warn: #8a5a00;
   --focus: #0b57d0;
 
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -27,6 +28,7 @@
     --ok: #4ac26b;
     --error: #ff7b72;
     --error-bg: #2a1716;
+    --warn: #e3b341;
     --focus: #8ab4f8;
   }
 }
@@ -52,7 +54,7 @@ a {
 }
 
 .container {
-  max-width: 960px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 0 16px;
 }
@@ -328,6 +330,163 @@ progress::-moz-progress-bar {
   color: var(--muted);
 }
 
+.alert-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+/* Log table */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.toolbar-bottom {
+  justify-content: flex-end;
+  margin: 12px 0 0;
+}
+
+.page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.page-of {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.page-of input {
+  width: 72px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  transition: opacity 0.15s;
+}
+
+.table-loading {
+  opacity: 0.55;
+}
+
+.log-table {
+  width: 100%;
+  min-width: 960px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.log-table th {
+  padding: 8px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.log-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.log-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.log-table tbody tr:hover td {
+  background: var(--surface);
+}
+
+.log-table .col-line {
+  width: 76px;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.log-table .col-time {
+  width: 168px;
+  white-space: nowrap;
+}
+
+.log-table td.col-time {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.log-table .col-level {
+  width: 72px;
+}
+
+.log-table .col-component {
+  width: 230px;
+}
+
+.log-table td.col-message {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.level {
+  font-weight: 500;
+}
+
+.level-warn {
+  color: var(--warn);
+}
+
+.level-error {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.row-raw .col-message {
+  color: var(--muted);
+}
+
+.tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-family: var(--font);
+  font-size: 11px;
+  color: var(--muted);
+}
+
 /* Controls */
 
 button {
@@ -365,6 +524,22 @@ button:disabled {
   background: var(--border);
   border-color: var(--border);
   color: var(--muted);
+}
+
+input,
+select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 8px;
+}
+
+input:hover:not(:disabled),
+select:hover:not(:disabled) {
+  border-color: var(--border-strong);
 }
 
 :focus-visible {
