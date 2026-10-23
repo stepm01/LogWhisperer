@@ -15,10 +15,26 @@ export function usePath(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname)
 }
 
+/** The current query string (e.g. `?page=2`); re-renders when it changes. */
+export function useSearch(): string {
+  return useSyncExternalStore(subscribe, () => window.location.search)
+}
+
 /** Goes to `path`, optionally carrying data for the next page in history state. */
 export function navigate(path: string, state: unknown = null): void {
   window.history.pushState(state, '', path)
   window.dispatchEvent(new PopStateEvent('popstate', { state }))
+}
+
+/**
+ * Replaces the query string without adding a history entry, so the back button
+ * still leaves the page. Keeps the current history state.
+ */
+export function replaceSearch(params: URLSearchParams): void {
+  const search = params.toString()
+  const url = `${window.location.pathname}${search ? `?${search}` : ''}`
+  window.history.replaceState(window.history.state, '', url)
+  window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
 }
 
 export function logsPath(fileId: string): string {

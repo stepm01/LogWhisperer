@@ -3,7 +3,7 @@
  * Response types follow the HTTP API contract in AGENTS.md exactly.
  */
 
-import { mockUploadLog } from './mocks'
+import { mockGetLogs, mockUploadLog } from './mocks'
 
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
 
@@ -12,6 +12,13 @@ export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000')
  * same responses. Set this to false once the real endpoint is on main.
  */
 const USE_MOCK_UPLOAD = true
+
+/**
+ * GET /api/logs isn't merged yet (#28), so the log table reads lines the mock
+ * upload kept in memory. Set this to false once the real endpoint is on main.
+ * Switch both mocks off together: real logs can't find mock-uploaded files.
+ */
+const USE_MOCK_LOGS = true
 
 /** An error from the backend, carrying its `detail` message when it sent one. */
 export class ApiError extends Error {
@@ -28,10 +35,15 @@ function unreachable(): ApiError {
   return new ApiError(0, `Could not reach the server at ${API_URL}.`)
 }
 
-/** Reads FastAPI's `{"detail": "..."}` error body, if there is one. */
+/**
+ * Reads FastAPI's error body: `{"detail": "..."}`, or for validation errors (422)
+ * `{"detail": [{"msg": "...", ...}]}`, where the first message is used.
+ */
 function errorDetail(body: unknown, status: number): string {
-  if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
-    return body.detail
+  if (body && typeof body === 'object' && 'detail' in body) {
+    const { detail } = body
+    if (typeof detail === 'string') return detail
+    if (Array.isArray(detail) && detail[0] && typeof detail[0].msg === 'string') return `${detail[0].msg}.`
   }
   return `Request failed (${status}).`
 }
@@ -112,4 +124,44 @@ export function uploadLog(file: File, options: UploadOptions = {}): Promise<Uplo
     form.append('file', file)
     xhr.send(form)
   })
+}
+
+/** One stored log line (LogLine in AGENTS.md). Unparsed lines only have line_no and raw. */
+export interface LogLine {
+  file_id: string
+  line_no: number
+  /** ISO 8601 date-time without a time zone, in UTC, e.g. "2008-11-09T20:35:18". */
+  timestamp: string | null
+  pid: number | null
+  level: string | null
+  component: string | null
+  message: string | null
+  raw: string
+  parsed: boolean
+  block_ids: string[]
+}
+
+export interface LogsResponse {
+  total: number
+  page: number
+  page_size: number
+  items: LogLine[]
+}
+
+export interface LogsQuery {
+  file_id: string
+  /** 1-based; the backend defaults to 1. */
+  page?: number
+  /** 1 to 200; the backend defaults to 50. */
+  page_size?: number
+}
+
+/** GET /api/logs: one page of a file's lines, sorted by line_no. */
+export function getLogs(query: LogsQuery, signal?: AbortSignal): Promise<LogsResponse> {
+  if (USE_MOCK_LOGS) return mockGetLogs(query, signal)
+
+  const params = new URLSearchParams({ file_id: query.file_id })
+  if (query.page !== undefined) params.set('page', String(query.page))
+  if (query.page_size !== undefined) params.set('page_size', String(query.page_size))
+  return request<LogsResponse>(`/api/logs?${params}`, { signal })
 }
