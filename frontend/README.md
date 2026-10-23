@@ -34,6 +34,7 @@ npm run build
 - `src/api.ts`: typed client for the backend; response types match AGENTS.md
 - `src/mocks.ts`: stand-ins for endpoints not merged yet (switches: `USE_MOCK_UPLOAD` and `USE_MOCK_LOGS` in `api.ts`)
 - `src/router.ts`: tiny router: `/` (upload) and `/logs/<file_id>` (log table)
+- `src/logParams.ts`: the log page's URL state (page, rows per page, filters) and how it maps to `GET /api/logs`
 - `src/pages/`: one component per page
-- `src/components/`: `LogTable`, `Pagination`, and `BackendStatus` (the top-bar indicator that checks `/api/health`)
+- `src/components/`: `LogTable`, `Pagination`, `FilterBar`, and `BackendStatus` (the top-bar indicator that checks `/api/health`)
 - `src/index.css`: all styles; colors are variables at the top

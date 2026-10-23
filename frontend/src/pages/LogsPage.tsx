@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getLogs, type LogsResponse, type UploadResponse } from '../api'
+import FilterBar from '../components/FilterBar'
 import LogTable from '../components/LogTable'
 import Pagination from '../components/Pagination'
+import { PAGE_SIZES, readParams, toLogsQuery, toSearchParams, type Filters, type LogParams } from '../logParams'
 import { navigate, replaceSearch, useSearch } from '../router'
-
-const PAGE_SIZES = [50, 100, 200]
-const DEFAULT_PAGE_SIZE = 50
 
 /** Reads the upload result the upload page passed along, if this visit came from there. */
 function uploadFromHistory(fileId: string): UploadResponse | null {
@@ -17,22 +16,9 @@ function uploadFromHistory(fileId: string): UploadResponse | null {
   return null
 }
 
-/** Reads `page` and `size` from the query string, falling back to defaults. */
-function readParams(search: string) {
-  const params = new URLSearchParams(search)
-  const page = Number(params.get('page'))
-  const size = Number(params.get('size'))
-  return {
-    page: Number.isInteger(page) && page >= 1 ? page : 1,
-    pageSize: PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE,
-  }
-}
-
-function writeParams(page: number, pageSize: number) {
-  const params = new URLSearchParams()
-  if (page !== 1) params.set('page', String(page))
-  if (pageSize !== DEFAULT_PAGE_SIZE) params.set('size', String(pageSize))
-  replaceSearch(params)
+/** Updates part of the page's URL state, starting from what the URL says now. */
+function updateParams(change: Partial<LogParams>) {
+  replaceSearch(toSearchParams({ ...readParams(window.location.search), ...change }))
 }
 
 /** The latest finished request. `data` stays the last good page even if a later request failed. */
@@ -42,23 +28,26 @@ interface Result {
   error: string | null
 }
 
-/** Browse one uploaded file's lines, a page at a time. */
+/** Browse one uploaded file's lines, a page at a time, with filters. */
 function LogsPage({ fileId }: { fileId: string }) {
   const upload = uploadFromHistory(fileId)
-  const { page, pageSize } = readParams(useSearch())
+  const search = useSearch()
+  const params = readParams(search)
+  const { page, pageSize, filters } = params
   const [result, setResult] = useState<Result | null>(null)
   const [attempt, setAttempt] = useState(0)
   const toolbarRef = useRef<HTMLDivElement>(null)
 
-  const key = `${page}:${pageSize}:${attempt}`
+  const key = `${search}#${attempt}`
 
   useEffect(() => {
     const controller = new AbortController()
-    getLogs({ file_id: fileId, page, page_size: pageSize }, controller.signal)
+    const current = readParams(search)
+    getLogs(toLogsQuery(fileId, current), controller.signal)
       .then((data) => {
-        const lastPage = Math.max(1, Math.ceil(data.total / pageSize))
-        // A page past the end (old link, smaller file): go to the last page instead.
-        if (data.items.length === 0 && page > lastPage) writeParams(lastPage, pageSize)
+        const lastPage = Math.max(1, Math.ceil(data.total / current.pageSize))
+        // A page past the end (old link, fewer matches): go to the last page instead.
+        if (data.items.length === 0 && current.page > lastPage) updateParams({ page: lastPage })
         else setResult({ key, data, error: null })
       })
       .catch((error: unknown) => {
@@ -67,7 +56,7 @@ function LogsPage({ fileId }: { fileId: string }) {
         setResult((previous) => ({ key, data: previous?.data ?? null, error: message }))
       })
     return () => controller.abort()
-  }, [fileId, page, pageSize, key])
+  }, [fileId, search, key])
 
   const loading = result?.key !== key
   // Keep showing the last good page while the next one loads.
@@ -76,15 +65,17 @@ function LogsPage({ fileId }: { fileId: string }) {
 
   const pageCount = shown ? Math.max(1, Math.ceil(shown.total / pageSize)) : 1
 
+  const changeFilters = useCallback((next: Filters) => updateParams({ filters: next, page: 1 }), [])
+
   function changePage(next: number, scroll = false) {
-    writeParams(next, pageSize)
+    updateParams({ page: next })
     if (scroll) toolbarRef.current?.scrollIntoView({ block: 'start' })
   }
 
   function changePageSize(nextSize: number) {
     // Keep the first visible line on screen.
     const firstLine = (page - 1) * pageSize
-    writeParams(Math.floor(firstLine / nextSize) + 1, nextSize)
+    updateParams({ page: Math.floor(firstLine / nextSize) + 1, pageSize: nextSize })
   }
 
   const number = (n: number) => n.toLocaleString()
@@ -126,6 +117,8 @@ function LogsPage({ fileId }: { fileId: string }) {
         </p>
       )}
 
+      <FilterBar filters={filters} onChange={changeFilters} />
+
       {error && (
         <div className="alert alert-box" role="alert">
           <span>{error}</span>
@@ -153,10 +146,7 @@ function LogsPage({ fileId }: { fileId: string }) {
             <Pagination page={Math.min(page, pageCount)} pageCount={pageCount} onChange={changePage} />
           </div>
 
-          <div
-            className={`table-wrap${loading ? ' table-loading' : ''}`}
-            aria-busy={loading}
-          >
+          <div className={`table-wrap${loading ? ' table-loading' : ''}`} aria-busy={loading}>
             <LogTable items={shown.items} />
           </div>
 

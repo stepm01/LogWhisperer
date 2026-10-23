@@ -154,14 +154,25 @@ export interface LogsQuery {
   page?: number
   /** 1 to 200; the backend defaults to 50. */
   page_size?: number
+  /** Full-text search over message and raw. */
+  q?: string
+  /** Any of these levels, e.g. ["WARN", "ERROR"]. */
+  level?: string[]
+  /** ISO 8601 date-times (UTC), both inclusive. */
+  start?: string
+  end?: string
 }
 
-/** GET /api/logs: one page of a file's lines, sorted by line_no. */
+/** GET /api/logs: one page of a file's lines, sorted by line_no. Filters combine with AND. */
 export function getLogs(query: LogsQuery, signal?: AbortSignal): Promise<LogsResponse> {
   if (USE_MOCK_LOGS) return mockGetLogs(query, signal)
 
   const params = new URLSearchParams({ file_id: query.file_id })
   if (query.page !== undefined) params.set('page', String(query.page))
   if (query.page_size !== undefined) params.set('page_size', String(query.page_size))
+  if (query.q) params.set('q', query.q)
+  for (const level of query.level ?? []) params.append('level', level)
+  if (query.start) params.set('start', query.start)
+  if (query.end) params.set('end', query.end)
   return request<LogsResponse>(`/api/logs?${params}`, { signal })
 }
