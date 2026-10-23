@@ -1,0 +1,164 @@
+{
+  "lines": {
+    "total": 11175629,
+    "unparsed": 0,
+    "no_template": 0
+  },
+  "check_against_loghub": {
+    "blocks_ours": 575061,
+    "blocks_loghub": 575061,
+    "blocks_shared": 575061,
+    "blocks_with_different_counts": 0,
+    "events_compared": 29
+  },
+  "split": {
+    "train": {
+      "blocks": 345064,
+      "anomalies": 10177,
+      "sha256_of_sorted_ids": "215a9a8ded9ec4eb61d081394e3e9a97050067566097d92775373b7651fad66e"
+    },
+    "validation": {
+      "blocks": 114760,
+      "anomalies": 3406,
+      "sha256_of_sorted_ids": "2ec2faff22b76ba403806f5b548894a574270b448dbabcecfce522b7819e0b97"
+    },
+    "test": {
+      "blocks": 115237,
+      "anomalies": 3255,
+      "sha256_of_sorted_ids": "501d0c097f0ec02007a31916833b0a77a0d7e64e660c04b39051abe3145df02c"
+    }
+  },
+  "variants": [
+    {
+      "variant": "counts",
+      "trained_on_blocks": 345064,
+      "fit_seconds": 0.4,
+      "default": {
+        "validation": {
+          "precision": 0.25967658696026147,
+          "recall": 0.8863769817968291,
+          "f1": 0.4016764236295902
+        },
+        "test": {
+          "precision": 0.24969926104141604,
+          "recall": 0.8927803379416283,
+          "f1": 0.3902504532330625
+        }
+      },
+      "tuned_on_validation": {
+        "validation": {
+          "precision": 0.8432221741013426,
+          "recall": 0.5716382853787434,
+          "f1": 0.6813648293963255
+        },
+        "test": {
+          "precision": 0.8360801781737194,
+          "recall": 0.5766513056835637,
+          "f1": 0.6825454545454546
+        }
+      }
+    },
+    {
+      "variant": "counts, normal blocks only",
+      "trained_on_blocks": 334887,
+      "fit_seconds": 0.39,
+      "default": {
+        "validation": {
+          "precision": 0.05687827522672346,
+          "recall": 0.6978860833822665,
+          "f1": 0.10518397238754784
+        },
+        "test": {
+          "precision": 0.05416050031030697,
+          "recall": 0.6970814132104455,
+          "f1": 0.10051163923896432
+        }
+      },
+      "tuned_on_validation": {
+        "validation": {
+          "precision": 0.058972675203385505,
+          "recall": 0.94920728126835,
+          "f1": 0.11104623205330769
+        },
+        "test": {
+          "precision": 0.05653387835544444,
+          "recall": 0.9517665130568357,
+          "f1": 0.10672821855513832
+        }
+      }
+    },
+    {
+      "variant": "tf-idf",
+      "trained_on_blocks": 345064,
+      "fit_seconds": 0.39,
+      "default": {
+        "validation": {
+          "precision": 0.25410318996717446,
+          "recall": 0.8863769817968291,
+          "f1": 0.39497612350363054
+        },
+        "test": {
+          "precision": 0.244509886411443,
+          "recall": 0.8927803379416283,
+          "f1": 0.38388375165125493
+        }
+      },
+      "tuned_on_validation": {
+        "validation": {
+          "precision": 0.8473913043478261,
+          "recall": 0.5722254844392249,
+          "f1": 0.6831405538030144
+        },
+        "test": {
+          "precision": 0.8431196772747647,
+          "recall": 0.5778801843317972,
+          "f1": 0.6857455340867663
+        }
+      }
+    },
+    {
+      "variant": "tf-idf, normal blocks only",
+      "trained_on_blocks": 334887,
+      "fit_seconds": 0.44,
+      "default": {
+        "validation": {
+          "precision": 0.0528668236651127,
+          "recall": 0.6459189665296535,
+          "f1": 0.09773434029320302
+        },
+        "test": {
+          "precision": 0.05026125305594171,
+          "recall": 0.6442396313364055,
+          "f1": 0.0932476599150677
+        }
+      },
+      "tuned_on_validation": {
+        "validation": {
+          "precision": 0.10175029171528588,
+          "recall": 0.1280093951849677,
+          "f1": 0.11337927447666103
+        },
+        "test": {
+          "precision": 0.09667743424088601,
+          "recall": 0.12872503840245775,
+          "f1": 0.110422980629859
+        }
+      }
+    }
+  ],
+  "chosen": "tf-idf",
+  "sanity_check": {
+    "variant": "unseen count vector (sanity check)",
+    "distinct_normal_vectors_in_train": 191,
+    "validation": {
+      "precision": 0.9961274947870122,
+      "recall": 0.9817968291250734,
+      "f1": 0.9889102469318349
+    },
+    "test": {
+      "precision": 0.9950325985718721,
+      "recall": 0.9846390168970814,
+      "f1": 0.9898085237801112
+    }
+  }
+}
