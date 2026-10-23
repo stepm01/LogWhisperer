@@ -101,7 +101,32 @@ export async function mockUploadLog(file: File, { onProgress, signal }: UploadOp
   }
 }
 
-/** Mock of GET /api/logs (#28). Validates paging like FastAPI would. */
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
+
+/** `2008-11-09T20:30` -> `2008-11-09T20:30:00`, so it compares correctly with stored timestamps. */
+function withSeconds(value: string): string {
+  return value.length === 16 ? `${value}:00` : value
+}
+
+/**
+ * Applies the filters from #32. The real search matches whole words through
+ * OpenSearch; this mock matches any case-insensitive substring, which is close
+ * enough to try the page. Lines without a timestamp or level never match a
+ * time or level filter, as in OpenSearch.
+ */
+function matches(line: LogLine, query: LogsQuery): boolean {
+  if (query.q) {
+    const needle = query.q.toLowerCase()
+    const inMessage = line.message?.toLowerCase().includes(needle) ?? false
+    if (!inMessage && !line.raw.toLowerCase().includes(needle)) return false
+  }
+  if (query.level?.length && !(line.level && query.level.includes(line.level))) return false
+  if (query.start && !(line.timestamp && line.timestamp >= withSeconds(query.start))) return false
+  if (query.end && !(line.timestamp && line.timestamp <= withSeconds(query.end))) return false
+  return true
+}
+
+/** Mock of GET /api/logs (#28, filters #32). Validates input like the real endpoint. */
 export async function mockGetLogs(query: LogsQuery, signal?: AbortSignal): Promise<LogsResponse> {
   const page = query.page ?? 1
   const pageSize = query.page_size ?? 50
@@ -110,8 +135,14 @@ export async function mockGetLogs(query: LogsQuery, signal?: AbortSignal): Promi
     throw new ApiError(422, 'page_size must be between 1 and 200.')
   }
 
+  for (const key of ['start', 'end'] as const) {
+    const value = query[key]
+    if (value && !ISO_DATE_TIME.test(value)) throw new ApiError(400, `${key} must be an ISO 8601 date-time.`)
+  }
+
   await wait(120, signal)
-  const lines = files.get(query.file_id) ?? []
+  const all = files.get(query.file_id) ?? []
+  const lines = query.q || query.level?.length || query.start || query.end ? all.filter((line) => matches(line, query)) : all
   const start = (page - 1) * pageSize
   return { total: lines.length, page, page_size: pageSize, items: lines.slice(start, start + pageSize) }
 }
