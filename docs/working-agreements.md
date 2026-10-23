@@ -4,7 +4,7 @@ How the LogWhisperer team works together. Every team member approves this docume
 
 ## Meetings
 
-- **When:** every Monday, Wednesday and Friday, about 30 minutes. Start time: _TBD_.
+- **When:** every Monday, Wednesday and Friday at 5:00 pm Pacific time, about 30 minutes.
 - **Where:** online, on Google Meet or Zoom, with cameras on.
 - **Who runs them:** the Scrum Master for the current sprint. The rotation is in the [README team table](../README.md#team).
 
