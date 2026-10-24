@@ -26,7 +26,7 @@ def test_parse_normal_hdfs_line() -> None:
     assert parsed.block_ids == ["blk_38865049064139660"]
 
 
-def test_parse_odd_line_preserves_raw_and_duplicate_block_ids() -> None:
+def test_parse_odd_line_strips_line_ending_and_keeps_duplicate_block_ids() -> None:
     raw = (
         "081109   203615\t19 warn dfs.FSDataset: "
         "Deleting block blk_-42 file /tmp/blk_-42:retry\r\n"
@@ -40,13 +40,13 @@ def test_parse_odd_line_preserves_raw_and_duplicate_block_ids() -> None:
     assert parsed.level == "WARN"
     assert parsed.component == "dfs.FSDataset"
     assert parsed.message == "Deleting block blk_-42 file /tmp/blk_-42:retry"
-    assert parsed.raw == raw
+    assert parsed.raw == raw.rstrip("\r\n")
     assert parsed.parsed is True
     assert parsed.block_ids == ["blk_-42", "blk_-42"]
 
 
 def test_parse_unparseable_line() -> None:
-    raw = "this is not an HDFS log line containing blk_123"
+    raw = "this is not an HDFS log line containing blk_123\n"
 
     parsed = parse_line(raw, line_no=9)
 
@@ -57,18 +57,18 @@ def test_parse_unparseable_line() -> None:
         "level": None,
         "component": None,
         "message": None,
-        "raw": raw,
+        "raw": raw.rstrip("\r\n"),
         "parsed": False,
         "block_ids": [],
     }
 
 
 def test_parse_line_with_invalid_timestamp_is_unparseable() -> None:
-    raw = "081332 256199 1 INFO dfs.DataNode: Invalid timestamp blk_123"
+    raw = "081332 256199 1 INFO dfs.DataNode: Invalid timestamp blk_123\r\n"
 
     parsed = parse_line(raw, line_no=10)
 
     assert parsed.parsed is False
-    assert parsed.raw == raw
+    assert parsed.raw == raw.rstrip("\r\n")
     assert parsed.timestamp is None
     assert parsed.block_ids == []

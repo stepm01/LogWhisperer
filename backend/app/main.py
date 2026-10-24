@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.logs import router as logs_router
+from app.api.upload import router as upload_router
 
 app = FastAPI(title="LogWhisperer")
 
@@ -16,6 +17,7 @@ app.add_middleware(
 )
 
 app.include_router(logs_router)
+app.include_router(upload_router)
 
 
 @app.get("/api/health")

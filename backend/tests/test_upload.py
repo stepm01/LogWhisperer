@@ -1,0 +1,166 @@
+"""HTTP contract tests for log uploads with indexing replaced by a fake."""
+
+from collections.abc import Iterator
+from unittest.mock import Mock
+from uuid import UUID
+
+import pytest
+from fastapi.testclient import TestClient
+from opensearchpy import ConnectionError
+
+from app.api import upload
+from app.api.upload import get_line_indexer
+from app.main import app
+
+
+@pytest.fixture
+def api() -> Iterator[tuple[TestClient, Mock]]:
+    indexer = Mock(side_effect=lambda _file_id, lines: len(lines))
+    app.dependency_overrides[get_line_indexer] = lambda: indexer
+    try:
+        with TestClient(app) as client:
+            yield client, indexer
+    finally:
+        app.dependency_overrides.pop(get_line_indexer)
+
+
+def test_upload_parses_indexes_and_returns_statistics(
+    api: tuple[TestClient, Mock],
+) -> None:
+    client, indexer = api
+    content = (
+        b"081109 203615 148 INFO dfs.DataNode: Receiving blk_-42\n"
+        b"malformed log line\r\n"
+    )
+
+    response = client.post(
+        "/api/logs/upload",
+        files={"file": ("sample.log", content, "text/plain")},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body == {
+        "file_id": body["file_id"],
+        "filename": "sample.log",
+        "lines_total": 2,
+        "lines_parsed": 1,
+        "lines_unparsed": 1,
+    }
+    assert UUID(body["file_id"]).version == 4
+    assert UUID(body["file_id"]).hex == body["file_id"]
+
+    indexer.assert_called_once()
+    indexed_file_id, lines = indexer.call_args.args
+    assert indexed_file_id == body["file_id"]
+    assert [line.line_no for line in lines] == [1, 2]
+    assert [line.raw for line in lines] == [
+        "081109 203615 148 INFO dfs.DataNode: Receiving blk_-42",
+        "malformed log line",
+    ]
+    assert [line.parsed for line in lines] == [True, False]
+
+
+def test_each_upload_gets_a_new_file_id(api: tuple[TestClient, Mock]) -> None:
+    client, indexer = api
+    files = {"file": ("sample.txt", b"not an HDFS line", "text/plain")}
+
+    first = client.post("/api/logs/upload", files=files)
+    second = client.post("/api/logs/upload", files=files)
+
+    assert first.status_code == second.status_code == 201
+    assert first.json()["file_id"] != second.json()["file_id"]
+    assert indexer.call_count == 2
+
+
+def test_empty_file_is_rejected_without_indexing(api: tuple[TestClient, Mock]) -> None:
+    client, indexer = api
+
+    response = client.post(
+        "/api/logs/upload",
+        files={"file": ("empty.log", b"", "text/plain")},
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "File is empty."}
+    indexer.assert_not_called()
+
+
+@pytest.mark.parametrize("filename", ["logs.csv", "logs", "logs.log.gz"])
+def test_unsupported_extension_is_rejected_without_indexing(
+    api: tuple[TestClient, Mock], filename: str
+) -> None:
+    client, indexer = api
+
+    response = client.post(
+        "/api/logs/upload",
+        files={"file": (filename, b"content", "text/plain")},
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "detail": "Only .log and .txt files are supported."
+    }
+    indexer.assert_not_called()
+
+
+def test_extension_check_is_case_insensitive(api: tuple[TestClient, Mock]) -> None:
+    client, indexer = api
+
+    response = client.post(
+        "/api/logs/upload",
+        files={"file": ("LOGS.TXT", b"content", "text/plain")},
+    )
+
+    assert response.status_code == 201
+    indexer.assert_called_once()
+
+
+def test_file_at_size_limit_is_allowed(
+    api: tuple[TestClient, Mock], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, indexer = api
+    monkeypatch.setattr(upload, "MAX_FILE_SIZE_BYTES", 7)
+
+    response = client.post(
+        "/api/logs/upload",
+        files={"file": ("limit.log", b"1234567", "text/plain")},
+    )
+
+    assert response.status_code == 201
+    indexer.assert_called_once()
+
+
+def test_file_over_size_limit_is_rejected_without_indexing(
+    api: tuple[TestClient, Mock], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, indexer = api
+    monkeypatch.setattr(upload, "MAX_FILE_SIZE_BYTES", 7)
+
+    response = client.post(
+        "/api/logs/upload",
+        files={"file": ("large.log", b"12345678", "text/plain")},
+    )
+
+    assert response.status_code == 413
+    assert response.json() == {"detail": "File is larger than 200 MB."}
+    indexer.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [ConnectionError("N/A", "unavailable"), RuntimeError("incomplete indexing")],
+)
+def test_indexing_errors_use_fastapi_default_shape(
+    api: tuple[TestClient, Mock], error: Exception
+) -> None:
+    client, indexer = api
+    indexer.side_effect = error
+
+    response = client.post(
+        "/api/logs/upload",
+        files={"file": ("sample.log", b"content", "text/plain")},
+    )
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal Server Error"}
