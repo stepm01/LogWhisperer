@@ -1,0 +1,25 @@
+{
+  "name": "hdfs_v1",
+  "dataset": "Loghub HDFS_v1 (anomaly_label.csv, one example per block ID)",
+  "unit": "block_id",
+  "seed": 42,
+  "method": "bucket = int.from_bytes(sha256(f'{seed}:{block_id}').digest()[:8], 'big') % 100; train if bucket < 60, validation if bucket < 80, else test",
+  "code": "spikes/17-baseline-model/baseline.py: split_part()",
+  "parts": {
+    "train": {
+      "blocks": 345064,
+      "anomalies": 10177,
+      "sha256_of_sorted_ids": "215a9a8ded9ec4eb61d081394e3e9a97050067566097d92775373b7651fad66e"
+    },
+    "validation": {
+      "blocks": 114760,
+      "anomalies": 3406,
+      "sha256_of_sorted_ids": "2ec2faff22b76ba403806f5b548894a574270b448dbabcecfce522b7819e0b97"
+    },
+    "test": {
+      "blocks": 115237,
+      "anomalies": 3255,
+      "sha256_of_sorted_ids": "501d0c097f0ec02007a31916833b0a77a0d7e64e660c04b39051abe3145df02c"
+    }
+  }
+}
