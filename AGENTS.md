@@ -193,4 +193,5 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 - Backlog and tasks: GitHub issues (`sprint-1` label for this sprint)
 - Training workflow: `training/README.md`
 - Results: `docs/results.md`
+- Why we chose each tool and approach: `docs/decisions.md` (read before proposing a different tool)
 - Dataset: [Loghub](https://github.com/logpai/loghub) (HDFS, BGL)
