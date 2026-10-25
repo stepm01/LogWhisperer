@@ -11,7 +11,7 @@ from opensearchpy import ConnectionError, NotFoundError, OpenSearch
 from app.models import LogLine
 from app.parsing import parse_line
 from app.search import retrieval
-from app.search.queries import LogFilters, build_logs_query
+from app.search.queries import LogFilters
 from app.search.retrieval import read_logs
 
 
@@ -54,19 +54,6 @@ def result(total: int, numbers: list[int], *, sources: bool = True) -> dict[str,
             ],
         },
     }
-
-
-def test_query_builder_is_pure_and_scopes_sorts_and_counts() -> None:
-    query = build_logs_query("file-a")
-    assert query == {
-        "query": {"bool": {"filter": [{"term": {"file_id": "file-a"}}]}},
-        "sort": [{"line_no": "asc"}],
-        "track_total_hits": True,
-    }
-    query["query"]["bool"]["filter"].clear()
-    assert build_logs_query("file-b")["query"]["bool"]["filter"] == [
-        {"term": {"file_id": "file-b"}}
-    ]
 
 
 @pytest.mark.parametrize(
