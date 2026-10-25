@@ -128,3 +128,55 @@ Checks also covered default parameters, the 10,000-result boundary, a page
 straddling that boundary, maximum page size, a page number of `10**30`, unknown
 files, and a separate file whose last page held an unparsed line. All 49 backend
 tests and Ruff passed locally; the tests require no running OpenSearch.
+
+## Keyword, level, and time filters (#32)
+
+The same endpoint accepts optional `q`, repeatable `level`, `start`, and `end`.
+For example:
+
+```sh
+curl -G http://localhost:8000/api/logs \
+  --data-urlencode 'file_id=<upload-id>' \
+  --data-urlencode 'q=Receiving' \
+  --data-urlencode 'level=WARN' \
+  --data-urlencode 'level=ERROR' \
+  --data-urlencode 'start=2008-11-09T20:36:00Z' \
+  --data-urlencode 'end=2008-11-09T20:37:00Z'
+```
+
+- `q` uses `multi_match` over `message` and `raw`, including unparsed raw text.
+  Blank or whitespace-only text adds no keyword constraint. Text is analyzed
+  using OpenSearch's default full-text behavior.
+- `level` matches any selected value exactly, so `WARN` plus `ERROR` means either
+  level. The level group combines with the other filters using AND.
+- Time bounds use inclusive `gte` and `lte`. Either bound can be omitted.
+  Date-times without an offset are treated as UTC; explicit offsets and `Z` are
+  normalized to UTC. Date-only values, invalid dates, and empty time values
+  return 400 with `{"detail": "start must be an ISO 8601 date-time."}` or the
+  equivalent message for `end`. A reversed valid range matches no documents.
+
+`total` counts all matching documents before pagination. The exact same filter
+query is used for counting, cursor seeks, and the returned page, including pages
+past 10,000 filtered matches. Results remain sorted by `line_no`.
+
+`app.search.queries.LogFilters` stores immutable, validated filter values passed
+from the API to retrieval. `parse_time_filter` and `build_logs_query` are pure
+functions. The `get_log_reader` dependency now supplies a callable taking
+`(file_id, page, page_size, filters)`; direct calls to `read_logs` and
+`build_logs_query` can omit the filters argument to retain unfiltered behavior.
+
+Validated on 2026-10-24 against the existing OpenSearch 2.19.7 100k index and
+separate synthetic control uploads. All **32 combinations** (every subset of
+keyword, levels, start, and end on each dataset) matched independent Python
+counts and line numbers. The real sample has only INFO lines; controls supplied
+WARN/ERROR, exact time boundaries, an unparsed keyword match, and a second file
+that would otherwise match. All four filters together selected control lines
+2 and 3. Equivalent UTC offsets, reversed ranges, invalid-date responses, and
+unknown files also passed.
+
+`Receiving` matched **23,635** real lines. Filtered deep, last, and out-of-range
+pages all retained that total and returned the expected matching line numbers.
+All **74 backend tests** and Ruff passed locally without requiring OpenSearch
+for the tests. The stale HTTP fixture was made independent of parser newline
+handling; the production parser was unchanged. The broader standalone pure
+query-builder regression matrix belongs to #33.
