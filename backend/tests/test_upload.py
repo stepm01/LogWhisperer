@@ -1,6 +1,8 @@
 """HTTP contract tests for log uploads with indexing replaced by a fake."""
 
 from collections.abc import Iterator
+from datetime import datetime
+from pathlib import Path
 from unittest.mock import Mock
 from uuid import UUID
 
@@ -11,6 +13,8 @@ from opensearchpy import ConnectionError
 from app.api import upload
 from app.api.upload import get_line_indexer
 from app.main import app
+
+FIXTURE_PATH = Path(__file__).parent / "fixtures" / "hdfs_mixed.log"
 
 
 @pytest.fixture
@@ -28,23 +32,20 @@ def test_upload_parses_indexes_and_returns_statistics(
     api: tuple[TestClient, Mock],
 ) -> None:
     client, indexer = api
-    content = (
-        b"081109 203615 148 INFO dfs.DataNode: Receiving blk_-42\n"
-        b"malformed log line\r\n"
-    )
+    content = FIXTURE_PATH.read_bytes()
 
     response = client.post(
         "/api/logs/upload",
-        files={"file": ("sample.log", content, "text/plain")},
+        files={"file": (FIXTURE_PATH.name, content, "text/plain")},
     )
 
     assert response.status_code == 201
     body = response.json()
     assert body == {
         "file_id": body["file_id"],
-        "filename": "sample.log",
-        "lines_total": 2,
-        "lines_parsed": 1,
+        "filename": "hdfs_mixed.log",
+        "lines_total": 4,
+        "lines_parsed": 3,
         "lines_unparsed": 1,
     }
     assert UUID(body["file_id"]).version == 4
@@ -53,12 +54,48 @@ def test_upload_parses_indexes_and_returns_statistics(
     indexer.assert_called_once()
     indexed_file_id, lines = indexer.call_args.args
     assert indexed_file_id == body["file_id"]
-    assert [line.line_no for line in lines] == [1, 2]
+    assert [line.line_no for line in lines] == [1, 2, 3, 4]
     assert [line.raw for line in lines] == [
-        "081109 203615 148 INFO dfs.DataNode: Receiving blk_-42",
-        "malformed log line",
+        "081109 203615 148 INFO dfs.DataNode$PacketResponder: "
+        "PacketResponder 1 for block blk_38865049064139660 terminating",
+        "081109 203616 19 WARN dfs.FSDataset: Deleting block blk_-42 file /tmp/blk_-42",
+        "not an HDFS log line containing blk_123",
+        "081109 203617 20 ERROR dfs.DataNode: Disk failure",
     ]
-    assert [line.parsed for line in lines] == [True, False]
+    assert [line.parsed for line in lines] == [True, True, False, True]
+    assert [
+        (line.timestamp, line.pid, line.level, line.component, line.message)
+        for line in lines
+    ] == [
+        (
+            datetime(2008, 11, 9, 20, 36, 15),
+            148,
+            "INFO",
+            "dfs.DataNode$PacketResponder",
+            "PacketResponder 1 for block blk_38865049064139660 terminating",
+        ),
+        (
+            datetime(2008, 11, 9, 20, 36, 16),
+            19,
+            "WARN",
+            "dfs.FSDataset",
+            "Deleting block blk_-42 file /tmp/blk_-42",
+        ),
+        (None, None, None, None, None),
+        (
+            datetime(2008, 11, 9, 20, 36, 17),
+            20,
+            "ERROR",
+            "dfs.DataNode",
+            "Disk failure",
+        ),
+    ]
+    assert [line.block_ids for line in lines] == [
+        ["blk_38865049064139660"],
+        ["blk_-42", "blk_-42"],
+        [],
+        [],
+    ]
 
 
 def test_each_upload_gets_a_new_file_id(api: tuple[TestClient, Mock]) -> None:
@@ -98,9 +135,7 @@ def test_unsupported_extension_is_rejected_without_indexing(
     )
 
     assert response.status_code == 400
-    assert response.json() == {
-        "detail": "Only .log and .txt files are supported."
-    }
+    assert response.json() == {"detail": "Only .log and .txt files are supported."}
     indexer.assert_not_called()
 
 
