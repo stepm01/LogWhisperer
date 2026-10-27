@@ -1,0 +1,75 @@
+name: CI
+
+# Gate every pull request, and re-check main after a merge so two separately
+# green PRs that conflict once combined don't leave main silently broken.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# A new push to the same branch cancels the run still in flight for it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (ruff + pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      # Python 3.11 matches ruff's target-version in backend/pyproject.toml and
+      # the version Docker Compose will pin in #22, so CI tests what we ship.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          # Paths for `uses:` steps are relative to the repo root, not to
+          # defaults.run.working-directory, which only applies to `run:` steps.
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint
+        run: ruff check .
+
+      # Tests mock the OpenSearch transport, so no service container is needed
+      # here. See AGENTS.md: "Tests in CI must not need a running OpenSearch."
+      - name: Test
+        run: pytest
+
+  frontend:
+    name: Frontend (eslint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # `npm ci` installs exactly what package-lock.json pins and fails if it
+      # has drifted from package.json, unlike `npm install`.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # `npm run build` is `tsc -b && vite build`, so this is the type check too.
+      - name: Build
+        run: npm run build
