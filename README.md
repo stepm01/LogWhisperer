@@ -104,7 +104,55 @@ We follow Scrum, as taught in CSE 115A:
 
 ## Getting started
 
-Setup instructions arrive with the project skeleton in Sprint 1 (#11). The goal is for `docker compose up` to start the whole app.
+You need [Docker Desktop](https://docs.docker.com/desktop/) (or Docker Engine with the Compose plugin). Nothing else: Python and Node run inside the containers.
+
+```bash
+git clone https://github.com/stepm01/LogWhisperer.git
+cd LogWhisperer
+docker compose up
+```
+
+The first run pulls images and installs dependencies, so it takes a few minutes. Later runs start in seconds. OpenSearch has to report healthy before the backend starts, which adds about 25 seconds.
+
+Once it is up:
+
+| What | Where |
+|---|---|
+| Frontend | <http://localhost:5173> |
+| Backend API | <http://localhost:8000> |
+| API docs | <http://localhost:8000/docs> |
+| Health check | <http://localhost:8000/api/health> |
+| OpenSearch | <http://localhost:9200> |
+
+Source is bind-mounted, so edits on your machine reload automatically in the container. You do not need to rebuild to see a change.
+
+Useful commands:
+
+```bash
+docker compose up -d        # start in the background
+docker compose logs -f      # follow logs (add a service name to narrow)
+docker compose ps           # what is running, and health status
+docker compose down         # stop, keeping indexed data
+docker compose down -v      # stop and delete indexed data
+docker compose build        # rebuild after changing a dependency
+```
+
+**After adding a dependency** to `backend/requirements.txt` or `frontend/package.json`, run `docker compose build` — dependencies are installed into the image, not the bind mount.
+
+**Ports 5173, 8000 or 9200 already in use?** Stop whatever is holding them, or change the host side of the mapping in `docker-compose.yml` (the `"127.0.0.1:8000:8000"` form is `host:container`, so edit the first number only).
+
+### Running without Docker
+
+The services still run directly if you prefer:
+
+```bash
+# backend
+cd backend && python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --reload       # needs OPENSEARCH_URL set
+
+# frontend
+cd frontend && npm ci && npm run dev
+```
 
 ## Contributing
 

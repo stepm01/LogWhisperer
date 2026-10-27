@@ -1,0 +1,80 @@
+name: logwhisperer
+
+# Local development stack. Source is bind-mounted and both app services reload
+# on change, so `docker compose up` is the normal way to run the project.
+# Ports follow AGENTS.md: backend 8000, frontend 5173, OpenSearch 9200.
+
+services:
+  # Service definition carried over from Austin's #14 spike, which verified it
+  # on macOS/ARM64 (spikes/14-opensearch/FINDINGS.md).
+  opensearch:
+    image: opensearchproject/opensearch:2.19.7
+    environment:
+      discovery.type: single-node
+      bootstrap.memory_lock: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+    ports:
+      # Bound to the loopback address: the security plugin is disabled, so this
+      # must not be reachable from the local network.
+      - "127.0.0.1:9200:9200"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "--fail",
+          "--silent",
+          "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s",
+        ]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+
+  backend:
+    build: ./backend
+    environment:
+      # Container-to-container, so the Compose service name resolves here.
+      OPENSEARCH_URL: http://opensearch:9200
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # Source only; Python packages live in site-packages, not /app, so the
+      # mount can't shadow them.
+      - ./backend:/app
+    depends_on:
+      opensearch:
+        # Wait for the health check above, not merely for the container to
+        # exist, so the API isn't serving errors for OpenSearch's first ~25s.
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    environment:
+      # Read by the browser on the host, not inside this container, so it must
+      # be a host-resolvable URL. "http://backend:8000" would not resolve.
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/app
+      # Keeps the image's Linux-built dependencies instead of letting the host's
+      # macOS binaries shadow them through the bind mount above.
+      - frontend-node-modules:/app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  opensearch-data:
+  frontend-node-modules:
