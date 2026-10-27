@@ -31,6 +31,20 @@ From `backend/`, run `pytest` and `ruff check .` with the backend dependencies
 installed. `tests/test_indexing.py` uses the real client and bulk helper with
 only HTTP dispatch mocked, so no OpenSearch service is required in CI.
 
+`tests/test_queries.py` tests `build_logs_query` and `parse_time_filter` directly:
+all 16 subsets of keyword, levels, start, and end; exact file scoping, totals,
+and sorting; blank keywords; inclusive bounds; UTC normalization; invalid dates;
+and independent inputs and output dictionaries. It constructs no search client
+and uses no dataset or network mocks. Run the focused suite from `backend/`:
+
+```sh
+OPENSEARCH_URL=http://127.0.0.1:1 python -m pytest -q tests/test_queries.py
+```
+
+API error responses and filter forwarding remain covered in `test_logs.py`;
+`test_retrieval.py` checks that the same query reaches counts and every page seek
+using mocked HTTP dispatch.
+
 ## Manual 100k check
 
 With OpenSearch 2.x running locally and the shared sample downloaded, run from
@@ -178,5 +192,5 @@ unknown files also passed.
 pages all retained that total and returned the expected matching line numbers.
 All **74 backend tests** and Ruff passed locally without requiring OpenSearch
 for the tests. The stale HTTP fixture was made independent of parser newline
-handling; the production parser was unchanged. The broader standalone pure
-query-builder regression matrix belongs to #33.
+handling; the production parser was unchanged. The standalone pure query-builder
+regression matrix added for #33 is described under Offline tests above.
