@@ -3,22 +3,7 @@
  * Response types follow the HTTP API contract in AGENTS.md exactly.
  */
 
-import { mockGetLogs, mockUploadLog } from './mocks'
-
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
-
-/**
- * POST /api/logs/upload isn't merged yet (#25), so uploads use a mock with the
- * same responses. Set this to false once the real endpoint is on main.
- */
-const USE_MOCK_UPLOAD = true
-
-/**
- * GET /api/logs isn't merged yet (#28), so the log table reads lines the mock
- * upload kept in memory. Set this to false once the real endpoint is on main.
- * Switch both mocks off together: real logs can't find mock-uploaded files.
- */
-const USE_MOCK_LOGS = true
 
 /** An error from the backend, carrying its `detail` message when it sent one. */
 export class ApiError extends Error {
@@ -42,6 +27,10 @@ function unreachable(): ApiError {
 function errorDetail(body: unknown, status: number): string {
   if (body && typeof body === 'object' && 'detail' in body) {
     const { detail } = body
+    // FastAPI's bare 500 says only "Internal Server Error" (e.g. when OpenSearch is down).
+    if (status >= 500 && detail === 'Internal Server Error') {
+      return 'Something went wrong on the server. Try again in a moment.'
+    }
     if (typeof detail === 'string') return detail
     if (Array.isArray(detail) && detail[0] && typeof detail[0].msg === 'string') return `${detail[0].msg}.`
   }
@@ -99,8 +88,6 @@ export interface UploadOptions {
  * Uses XMLHttpRequest rather than fetch because fetch can't report upload progress.
  */
 export function uploadLog(file: File, options: UploadOptions = {}): Promise<UploadResponse> {
-  if (USE_MOCK_UPLOAD) return mockUploadLog(file, options)
-
   const { onProgress, signal } = options
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
@@ -165,8 +152,6 @@ export interface LogsQuery {
 
 /** GET /api/logs: one page of a file's lines, sorted by line_no. Filters combine with AND. */
 export function getLogs(query: LogsQuery, signal?: AbortSignal): Promise<LogsResponse> {
-  if (USE_MOCK_LOGS) return mockGetLogs(query, signal)
-
   const params = new URLSearchParams({ file_id: query.file_id })
   if (query.page !== undefined) params.set('page', String(query.page))
   if (query.page_size !== undefined) params.set('page_size', String(query.page_size))
