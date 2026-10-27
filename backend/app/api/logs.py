@@ -8,10 +8,11 @@ from opensearchpy import OpenSearchException
 from pydantic import BaseModel
 
 from app.models import LogLine
+from app.search.queries import LogFilters, parse_time_filter
 from app.search.retrieval import read_logs
 
 router = APIRouter()
-LogReader = Callable[[str, int, int], tuple[int, list[LogLine]]]
+LogReader = Callable[[str, int, int, LogFilters], tuple[int, list[LogLine]]]
 
 
 class LogsResponse(BaseModel):
@@ -34,10 +35,23 @@ def list_logs(
     reader: Annotated[LogReader, Depends(get_log_reader)],
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
+    q: str | None = None,
+    level: Annotated[list[str] | None, Query()] = None,
+    start: str | None = None,
+    end: str | None = None,
 ) -> LogsResponse:
-    """Return a file's logs sorted by line number, using one-based pages."""
+    """Return a filtered log page; time bounds are inclusive and assumed UTC."""
     try:
-        total, items = reader(file_id, page, page_size)
+        filters = LogFilters(
+            q=q,
+            level=tuple(level or []),
+            start=parse_time_filter(start, "start"),
+            end=parse_time_filter(end, "end"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        total, items = reader(file_id, page, page_size, filters)
     except (OpenSearchException, RuntimeError) as exc:
         # Keep FastAPI's default error shape and default server-error message.
         raise HTTPException(status_code=500) from exc

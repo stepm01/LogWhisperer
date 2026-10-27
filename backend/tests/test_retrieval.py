@@ -1,6 +1,7 @@
 """Offline retrieval tests using a real client with HTTP dispatch mocked."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import Mock
 
@@ -10,7 +11,7 @@ from opensearchpy import ConnectionError, NotFoundError, OpenSearch
 from app.models import LogLine
 from app.parsing import parse_line
 from app.search import retrieval
-from app.search.queries import build_logs_query
+from app.search.queries import LogFilters
 from app.search.retrieval import read_logs
 
 
@@ -55,19 +56,6 @@ def result(total: int, numbers: list[int], *, sources: bool = True) -> dict[str,
     }
 
 
-def test_query_builder_is_pure_and_scopes_sorts_and_counts() -> None:
-    query = build_logs_query("file-a")
-    assert query == {
-        "query": {"bool": {"filter": [{"term": {"file_id": "file-a"}}]}},
-        "sort": [{"line_no": "asc"}],
-        "track_total_hits": True,
-    }
-    query["query"]["bool"]["filter"].clear()
-    assert build_logs_query("file-b")["query"]["bool"]["filter"] == [
-        {"term": {"file_id": "file-b"}}
-    ]
-
-
 @pytest.mark.parametrize(
     "page,total,numbers",
     [
@@ -107,8 +95,20 @@ def test_page_ending_at_result_window_uses_one_request(transport: Mock) -> None:
     assert transport.call_count == 1
 
 
+@pytest.mark.parametrize(
+    "filters",
+    [
+        LogFilters(),
+        LogFilters(
+            q="Receiving",
+            level=("INFO",),
+            start=datetime(2008, 11, 9, 20, 36, tzinfo=UTC),
+            end=datetime(2008, 11, 9, 20, 37, tzinfo=UTC),
+        ),
+    ],
+)
 def test_deep_page_seeks_using_returned_sort_values(
-    transport: Mock, monkeypatch: pytest.MonkeyPatch
+    transport: Mock, monkeypatch: pytest.MonkeyPatch, filters: LogFilters
 ) -> None:
     # A small window makes multiple seek batches easy to inspect. Sparse line
     # numbers ensure the cursor follows results rather than assuming contiguity.
@@ -120,7 +120,7 @@ def test_deep_page_seeks_using_returned_sort_values(
         result(10, [70, 80]),
     ]
 
-    total, items = read_logs("file-a", 4, 2)
+    total, items = read_logs("file-a", 4, 2, filters)
 
     assert total == 10
     assert [item.line_no for item in items] == [70, 80]
@@ -131,6 +131,42 @@ def test_deep_page_seeks_using_returned_sort_values(
     assert all(body["_source"] is False for body in bodies[1:3])
     assert all(body["track_total_hits"] is False for body in bodies[1:])
     assert all(body["query"] == bodies[0]["query"] for body in bodies)
+
+
+def test_filtered_total_and_constraints_are_used_for_shallow_page(
+    transport: Mock,
+) -> None:
+    filters = LogFilters(
+        q=" Receiving ",
+        level=("WARN", "ERROR"),
+        start=datetime(2008, 11, 9, 20, 36, tzinfo=UTC),
+        end=datetime(2008, 11, 9, 20, 37, tzinfo=UTC),
+    )
+    transport.return_value = result(2, [1, 2])
+
+    total, items = read_logs("file-a", 1, 50, filters)
+
+    assert total == 2
+    assert [item.line_no for item in items] == [1, 2]
+    assert transport.call_args.kwargs["body"]["query"] == {
+        "bool": {
+            "must": [
+                {"multi_match": {"query": "Receiving", "fields": ["message", "raw"]}}
+            ],
+            "filter": [
+                {"term": {"file_id": "file-a"}},
+                {"terms": {"level": ["WARN", "ERROR"]}},
+                {
+                    "range": {
+                        "timestamp": {
+                            "gte": "2008-11-09T20:36:00+00:00",
+                            "lte": "2008-11-09T20:37:00+00:00",
+                        }
+                    }
+                },
+            ],
+        }
+    }
 
 
 def test_huge_out_of_range_page_only_counts(transport: Mock) -> None:

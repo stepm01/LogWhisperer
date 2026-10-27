@@ -7,7 +7,7 @@ from opensearchpy import NotFoundError, OpenSearch
 from app.models import LogLine
 from app.search.client import get_client
 from app.search.mapping import INDEX_NAME
-from app.search.queries import build_logs_query
+from app.search.queries import LogFilters, build_logs_query
 
 RESULT_WINDOW = 10_000
 
@@ -23,10 +23,10 @@ def _search(client: OpenSearch, body: dict[str, Any]) -> dict[str, Any]:
 
 
 def _read_page(
-    client: OpenSearch, file_id: str, page: int, page_size: int
+    client: OpenSearch, file_id: str, page: int, page_size: int, filters: LogFilters
 ) -> tuple[int, list[LogLine]]:
     """Fetch an already-validated page without exposing cursors over HTTP."""
-    query = build_logs_query(file_id)
+    query = build_logs_query(file_id, filters)
     offset = (page - 1) * page_size
     if offset + page_size <= RESULT_WINDOW:
         response = _search(client, {**query, "from": offset, "size": page_size})
@@ -67,17 +67,20 @@ def _read_page(
     ]
 
 
-def read_logs(file_id: str, page: int, page_size: int) -> tuple[int, list[LogLine]]:
+def read_logs(
+    file_id: str, page: int, page_size: int, filters: LogFilters = LogFilters()
+) -> tuple[int, list[LogLine]]:
     """Return an exact total and a page for parameters validated by the endpoint.
 
     Unknown files, including an installation with no logs index yet, return an
     empty page. Deep pages seek through sort values without loading the skipped
     raw documents. Each request owns and closes its client. Uploaded files are
     normally immutable; concurrent edits may change results between requests.
+    The same filters apply to the exact count, all cursor seeks, and the page.
     """
     client = get_client()
     try:
-        return _read_page(client, file_id, page, page_size)
+        return _read_page(client, file_id, page, page_size, filters)
     except NotFoundError as exc:
         if exc.error != "index_not_found_exception":
             raise

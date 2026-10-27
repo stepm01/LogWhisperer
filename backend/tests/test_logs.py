@@ -1,6 +1,7 @@
 """HTTP contract tests with retrieval replaced through FastAPI's dependency."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from unittest.mock import Mock
 
 import pytest
@@ -10,7 +11,7 @@ from opensearchpy import ConnectionError
 from app.api.logs import get_log_reader
 from app.main import app
 from app.models import LogLine
-from app.parsing import parse_line
+from app.search.queries import LogFilters
 
 
 @pytest.fixture
@@ -28,9 +29,15 @@ def test_defaults_and_complete_response_shape(api: tuple[TestClient, Mock]) -> N
     client, reader = api
     line = LogLine(
         file_id="file-a",
-        **parse_line(
-            "081109 203615 148 INFO dfs.DataNode: Receiving blk_-42\n", 1
-        ).model_dump(),
+        line_no=1,
+        timestamp=datetime(2008, 11, 9, 20, 36, 15),
+        pid=148,
+        level="INFO",
+        component="dfs.DataNode",
+        message="Receiving blk_-42",
+        raw="081109 203615 148 INFO dfs.DataNode: Receiving blk_-42\n",
+        parsed=True,
+        block_ids=["blk_-42"],
     )
     reader.return_value = (123, [line])
 
@@ -56,7 +63,7 @@ def test_defaults_and_complete_response_shape(api: tuple[TestClient, Mock]) -> N
             }
         ],
     }
-    reader.assert_called_once_with("file-a", 1, 50)
+    reader.assert_called_once_with("file-a", 1, 50, LogFilters())
 
 
 @pytest.mark.parametrize("page,page_size", [(1, 1), (2, 50), (501, 200)])
@@ -81,12 +88,22 @@ def test_custom_paging_parameters(
         "page_size": page_size,
         "items": [],
     }
-    reader.assert_called_once_with("file-a", page, page_size)
+    reader.assert_called_once_with("file-a", page, page_size, LogFilters())
 
 
 def test_unparsed_line_keeps_raw_and_nulls(api: tuple[TestClient, Mock]) -> None:
     client, reader = api
-    line = LogLine(file_id="file-a", **parse_line("malformed\r\n", 9).model_dump())
+    line = LogLine(
+        file_id="file-a",
+        line_no=9,
+        timestamp=None,
+        pid=None,
+        level=None,
+        component=None,
+        message=None,
+        raw="malformed\r\n",
+        parsed=False,
+    )
     reader.return_value = (1, [line])
 
     response = client.get("/api/logs", params={"file_id": "file-a"})
@@ -102,7 +119,92 @@ def test_unknown_file_returns_empty_page(api: tuple[TestClient, Mock]) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"total": 0, "page": 1, "page_size": 50, "items": []}
-    reader.assert_called_once_with("unknown", 1, 50)
+    reader.assert_called_once_with("unknown", 1, 50, LogFilters())
+
+
+def test_combined_filters_reach_reader_with_repeatable_levels_and_utc_dates(
+    api: tuple[TestClient, Mock],
+) -> None:
+    client, reader = api
+    reader.return_value = (3, [])
+
+    response = client.get(
+        "/api/logs",
+        params=[
+            ("file_id", "file-a"),
+            ("q", "timeout"),
+            ("level", "WARN"),
+            ("level", "ERROR"),
+            ("start", "2008-11-09T21:36:00+01:00"),
+            ("end", "2008-11-09T20:37:00Z"),
+        ],
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"total": 3, "page": 1, "page_size": 50, "items": []}
+    reader.assert_called_once_with(
+        "file-a",
+        1,
+        50,
+        LogFilters(
+            q="timeout",
+            level=("WARN", "ERROR"),
+            start=datetime(2008, 11, 9, 20, 36, tzinfo=UTC),
+            end=datetime(2008, 11, 9, 20, 37, tzinfo=UTC),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "name,value,expected",
+    [
+        ("q", "Receiving", LogFilters(q="Receiving")),
+        ("level", "INFO", LogFilters(level=("INFO",))),
+        (
+            "start",
+            "2008-11-09T20:36",
+            LogFilters(start=datetime(2008, 11, 9, 20, 36, tzinfo=UTC)),
+        ),
+        (
+            "end",
+            "2008-11-09T20:37:00",
+            LogFilters(end=datetime(2008, 11, 9, 20, 37, tzinfo=UTC)),
+        ),
+    ],
+)
+def test_each_filter_is_optional(
+    api: tuple[TestClient, Mock], name: str, value: str, expected: LogFilters
+) -> None:
+    client, reader = api
+
+    response = client.get("/api/logs", params={"file_id": "file-a", name: value})
+
+    assert response.status_code == 200
+    reader.assert_called_once_with("file-a", 1, 50, expected)
+
+
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("start", "invalid"),
+        ("end", "invalid"),
+        ("start", "2008-11-09"),
+        ("end", "2008-02-30T20:37:00"),
+        ("start", ""),
+        ("end", "1234567890"),
+        ("start", "2008-11-09T20:36:00+01:70"),
+    ],
+)
+def test_invalid_dates_return_exact_400_before_retrieving(
+    api: tuple[TestClient, Mock], name: str, value: str
+) -> None:
+    client, reader = api
+
+    response = client.get("/api/logs", params={"file_id": "unknown", name: value})
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": f"{name} must be an ISO 8601 date-time."}
+    reader.assert_not_called()
 
 
 @pytest.mark.parametrize(
