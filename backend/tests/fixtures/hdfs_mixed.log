@@ -1,0 +1,4 @@
+081109 203615 148 INFO dfs.DataNode$PacketResponder: PacketResponder 1 for block blk_38865049064139660 terminating
+081109 203616 19 WARN dfs.FSDataset: Deleting block blk_-42 file /tmp/blk_-42
+not an HDFS log line containing blk_123
+081109 203617 20 ERROR dfs.DataNode: Disk failure
