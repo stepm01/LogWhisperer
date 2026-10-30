@@ -99,7 +99,8 @@ Context:
 Paste the shared prompt, then:
 
 ```text
-I'm Stanley (@stanleys12). My Sprint 2 issues, in order: #61, #65 and #70.
+I'm Stanley (@stanleys12). I am assigned to Story #3 and will coordinate its acceptance
+criteria. My Sprint 2 task issues, in order: #61, #65 and #70.
 
 Context:
 - #61 depends on #58 for W&B and Hugging Face setup, #59 for event-template matching, and #60
@@ -156,7 +157,8 @@ Context:
 Paste the shared prompt, then:
 
 ```text
-I'm Gantamir (@Gantaaa). My Sprint 2 issues, in order: #60, #62, #69 and #72.
+I'm Gantamir (@Gantaaa). I am assigned to Story #4 and will coordinate its acceptance
+criteria. My Sprint 2 task issues, in order: #60, #62, #69 and #72.
 
 Context:
 - #60 orders blocks by the timestamp of their first line and creates a 60/20/20 chronological
