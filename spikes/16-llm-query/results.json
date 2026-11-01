@@ -1,0 +1,532 @@
+{
+  "context": "The file has 100,000 lines from 2008-11-10T02:00:00 to 2008-11-10T03:49:31 UTC.",
+  "records": [
+    {
+      "model": "claude-haiku-4-5",
+      "question": "How many warnings are in this log?",
+      "generated": {
+        "answer_type": "count",
+        "query_json": "{\"query\": {\"term\": {\"level\": \"WARN\"}}}",
+        "explanation": "Counts all log lines where the level field equals WARN."
+      },
+      "error": null,
+      "input_tokens": 955,
+      "output_tokens": 56,
+      "cost_usd": 0.001235,
+      "seconds": 3.320411958033219,
+      "expected": 13328,
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "term": {
+                  "level": "WARN"
+                }
+              }
+            ]
+          }
+        },
+        "track_total_hits": true,
+        "size": 10
+      },
+      "got": 13328,
+      "correct": true,
+      "why": "",
+      "tests": "level filter, count"
+    },
+    {
+      "model": "claude-haiku-4-5",
+      "question": "How many warnings were logged between 3:00 and 3:30 am?",
+      "generated": {
+        "answer_type": "count",
+        "query_json": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"level\":\"WARN\"}},{\"range\":{\"timestamp\":{\"gte\":\"2008-11-10T03:00:00\",\"lte\":\"2008-11-10T03:30:00\"}}}]}}}",
+        "explanation": "Count all log lines with level WARN between 03:00 and 03:30 UTC on 2008-11-10."
+      },
+      "error": null,
+      "input_tokens": 966,
+      "output_tokens": 124,
+      "cost_usd": 0.001586,
+      "seconds": 2.590096667059697,
+      "expected": 3957,
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "bool": {
+                  "must": [
+                    {
+                      "match": {
+                        "level": "WARN"
+                      }
+                    },
+                    {
+                      "range": {
+                        "timestamp": {
+                          "gte": "2008-11-10T03:00:00",
+                          "lte": "2008-11-10T03:30:00"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "track_total_hits": true,
+        "size": 10
+      },
+      "got": 3957,
+      "correct": true,
+      "why": "",
+      "tests": "level + time range, count"
+    },
+    {
+      "model": "claude-haiku-4-5",
+      "question": "Show me every log line about block blk_2422919360811368763.",
+      "generated": {
+        "answer_type": "lines",
+        "query_json": "{\"query\": {\"term\": {\"block_ids\": \"blk_2422919360811368763\"}}, \"size\": 100000, \"_source\": [\"timestamp\", \"level\", \"component\", \"message\"]}",
+        "explanation": "Searches for all log lines that mention the specific block ID blk_2422919360811368763 in the block_ids field."
+      },
+      "error": null,
+      "input_tokens": 965,
+      "output_tokens": 114,
+      "cost_usd": 0.001535,
+      "seconds": 2.1384949169587344,
+      "expected": [
+        43721,
+        43722,
+        43723,
+        43963,
+        44858,
+        49820,
+        52960
+      ],
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "term": {
+                  "block_ids": "blk_2422919360811368763"
+                }
+              }
+            ]
+          }
+        },
+        "size": 1000,
+        "_source": [
+          "timestamp",
+          "level",
+          "component",
+          "message"
+        ],
+        "track_total_hits": true
+      },
+      "got": [
+        43721,
+        43722,
+        43723,
+        43963,
+        44858,
+        49820,
+        52960
+      ],
+      "correct": true,
+      "why": "",
+      "tests": "keyword field, list lines"
+    },
+    {
+      "model": "claude-haiku-4-5",
+      "question": "Which component logged the most warnings?",
+      "generated": {
+        "answer_type": "top_value",
+        "query_json": "{\"query\": {\"term\": {\"level\": \"WARN\"}}, \"aggs\": {\"top_component\": {\"terms\": {\"field\": \"component\", \"size\": 1000, \"order\": {\"_count\": \"desc\"}}}}, \"size\": 0}",
+        "explanation": "Count warnings by component and return the component with the most occurrences."
+      },
+      "error": null,
+      "input_tokens": 954,
+      "output_tokens": 116,
+      "cost_usd": 0.001534,
+      "seconds": 2.561409707996063,
+      "expected": "dfs.DataNode$DataXceiver",
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "term": {
+                  "level": "WARN"
+                }
+              }
+            ]
+          }
+        },
+        "aggs": {
+          "top_component": {
+            "terms": {
+              "field": "component",
+              "size": 1000,
+              "order": {
+                "_count": "desc"
+              }
+            }
+          }
+        },
+        "size": 0,
+        "track_total_hits": true
+      },
+      "got": "dfs.DataNode$DataXceiver",
+      "correct": true,
+      "why": "",
+      "tests": "aggregation"
+    },
+    {
+      "model": "claude-haiku-4-5",
+      "question": "How many times did deleting a block fail because the block wasn't found?",
+      "generated": {
+        "answer_type": "count",
+        "query_json": "{\"query\": {\"bool\": {\"must\": [{\"match\": {\"message\": \"delete block\"}}, {\"match\": {\"message\": \"not found\"}}]}}}",
+        "explanation": "Counts log lines that mention both 'delete block' and 'not found' in the message, indicating failed block deletion attempts due to the block not being found."
+      },
+      "error": null,
+      "input_tokens": 963,
+      "output_tokens": 105,
+      "cost_usd": 0.001488,
+      "seconds": 2.124182458035648,
+      "expected": 50,
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "bool": {
+                  "must": [
+                    {
+                      "match": {
+                        "message": "delete block"
+                      }
+                    },
+                    {
+                      "match": {
+                        "message": "not found"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "track_total_hits": true,
+        "size": 10
+      },
+      "got": 50,
+      "correct": true,
+      "why": "",
+      "tests": "paraphrased full-text search, count"
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "question": "How many warnings are in this log?",
+      "generated": {
+        "answer_type": "count",
+        "query_json": "{\"query\":{\"term\":{\"level\":\"WARN\"}}}",
+        "explanation": "Counts documents whose level is exactly WARN, using a term query on the keyword field."
+      },
+      "error": null,
+      "input_tokens": 1164,
+      "output_tokens": 79,
+      "cost_usd": 0.0001559,
+      "seconds": 2.0249267920153216,
+      "expected": 13328,
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "term": {
+                  "level": "WARN"
+                }
+              }
+            ]
+          }
+        },
+        "track_total_hits": true,
+        "size": 10
+      },
+      "got": 13328,
+      "correct": true,
+      "why": "",
+      "tests": "level filter, count"
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "question": "How many warnings were logged between 3:00 and 3:30 am?",
+      "generated": {
+        "answer_type": "count",
+        "query_json": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"level\":\"WARN\"}},{\"range\":{\"timestamp\":{\"gte\":\"2008-11-10T03:00:00\",\"lt\":\"2008-11-10T03:30:00\"}}}]}}}",
+        "explanation": "Counts WARN-level lines with a UTC timestamp from 03:00:00 up to but not including 03:30:00 on 2008-11-10."
+      },
+      "error": null,
+      "input_tokens": 1176,
+      "output_tokens": 453,
+      "cost_usd": 0.0003441,
+      "seconds": 2.787111624958925,
+      "expected": 3957,
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "bool": {
+                  "filter": [
+                    {
+                      "term": {
+                        "level": "WARN"
+                      }
+                    },
+                    {
+                      "range": {
+                        "timestamp": {
+                          "gte": "2008-11-10T03:00:00",
+                          "lt": "2008-11-10T03:30:00"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "track_total_hits": true,
+        "size": 10
+      },
+      "got": 3957,
+      "correct": true,
+      "why": "",
+      "tests": "level + time range, count"
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "question": "Show me every log line about block blk_2422919360811368763.",
+      "generated": {
+        "answer_type": "lines",
+        "query_json": "{\"query\":{\"term\":{\"block_ids\":\"blk_2422919360811368763\"}},\"size\":10000,\"sort\":[{\"line_no\":{\"order\":\"asc\"}}]}",
+        "explanation": "Returns all lines whose block_ids contain the given block ID, sorted by line number, with size set high to capture every match."
+      },
+      "error": null,
+      "input_tokens": 1173,
+      "output_tokens": 138,
+      "cost_usd": 0.0001863,
+      "seconds": 1.5577779170125723,
+      "expected": [
+        43721,
+        43722,
+        43723,
+        43963,
+        44858,
+        49820,
+        52960
+      ],
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "term": {
+                  "block_ids": "blk_2422919360811368763"
+                }
+              }
+            ]
+          }
+        },
+        "size": 1000,
+        "sort": [
+          {
+            "line_no": {
+              "order": "asc"
+            }
+          }
+        ],
+        "track_total_hits": true
+      },
+      "got": [
+        43721,
+        43722,
+        43723,
+        43963,
+        44858,
+        49820,
+        52960
+      ],
+      "correct": true,
+      "why": "",
+      "tests": "keyword field, list lines"
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "question": "Which component logged the most warnings?",
+      "generated": {
+        "answer_type": "top_value",
+        "query_json": "{\"query\":{\"term\":{\"level\":\"WARN\"}},\"size\":0,\"aggs\":{\"top_component\":{\"terms\":{\"field\":\"component\",\"size\":1,\"order\":{\"_count\":\"desc\"}}}}}",
+        "explanation": "Filters to WARN-level lines and aggregates by component, ordered by count descending, so the first bucket is the component with the most warnings."
+      },
+      "error": null,
+      "input_tokens": 1165,
+      "output_tokens": 166,
+      "cost_usd": 0.0001995,
+      "seconds": 1.2080314579652622,
+      "expected": "dfs.DataNode$DataXceiver",
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "term": {
+                  "level": "WARN"
+                }
+              }
+            ]
+          }
+        },
+        "size": 0,
+        "aggs": {
+          "top_component": {
+            "terms": {
+              "field": "component",
+              "size": 1,
+              "order": {
+                "_count": "desc"
+              }
+            }
+          }
+        },
+        "track_total_hits": true
+      },
+      "got": "dfs.DataNode$DataXceiver",
+      "correct": true,
+      "why": "",
+      "tests": "aggregation"
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "question": "How many times did deleting a block fail because the block wasn't found?",
+      "generated": {
+        "answer_type": "count",
+        "query_json": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"message\":\"delete\"}},{\"match_phrase\":{\"message\":\"not found\"}}]}}}",
+        "explanation": "Counts log lines whose message mentions deleting and contains the phrase \"not found\", which should capture failed deletes of a block that wasn't found."
+      },
+      "error": null,
+      "input_tokens": 1174,
+      "output_tokens": 452,
+      "cost_usd": 0.0003434,
+      "seconds": 3.3444088749820367,
+      "expected": 50,
+      "executed_body": {
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "file_id": "spike16"
+                }
+              }
+            ],
+            "must": [
+              {
+                "bool": {
+                  "must": [
+                    {
+                      "match": {
+                        "message": "delete"
+                      }
+                    },
+                    {
+                      "match_phrase": {
+                        "message": "not found"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "track_total_hits": true,
+        "size": 10
+      },
+      "got": 50,
+      "correct": true,
+      "why": "",
+      "tests": "paraphrased full-text search, count"
+    }
+  ]
+}
