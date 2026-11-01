@@ -63,7 +63,7 @@ Contracts (data shapes, API) live in [`AGENTS.md`](../AGENTS.md); this file expl
 
 | Job | Model | Why |
 |---|---|---|
-| Question → OpenSearch query (Story 4) | **Claude Haiku 4.5** | Fast and cheap; called on every question |
+| Question → OpenSearch query (Story 4) | **Claude Haiku 5.5** (`LLM_MODEL`, default `claude-haiku-5-5`) | Called on every question. In Spike #16 it matched Haiku 4.5's accuracy (5/5) at about 6× lower cost and wrote the more precise query on the hardest question; the evaluation set (#66, #70) will confirm it |
 | Root-cause summaries (Story 7) | Claude Haiku 4.5; move to **Claude Sonnet 5.5** only if the evaluation set shows Haiku isn't good enough | Pay for a bigger model only with evidence |
 | Stretch (Story 10) | A small open coding model (~1.5B parameters, e.g. Qwen2.5-Coder-1.5B), fine-tuned with LoRA | Test whether a free model can replace the paid API |
 
