@@ -19,7 +19,8 @@ train:
   learning_rate: 0.001
 
 logging:
+  wandb_entity: TEAM              # W&B team; without it runs go to your personal account
   wandb_project: logwhisperer     # shared Weights & Biases project
 
 output:
-  hf_repo: TEAM/logwhisperer-models   # private Hugging Face repo; replace TEAM
+  hf_repo: TEAM/logwhisperer-models   # private Hugging Face repo
