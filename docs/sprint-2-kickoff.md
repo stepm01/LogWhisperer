@@ -39,24 +39,25 @@ While working:
 
 ---
 
-## Andre (@Andre-831): model infrastructure, evaluation and frontend
+## Andre (@Andre-831): evaluation, frontend and ask API tests
 
 Paste the shared prompt, then:
 
 ```text
-I'm Andre (@Andre-831), Scrum Master for Sprint 2. My Sprint 2 issues, in order: #56, #58, #66
-and #71. Issue #73 is ongoing throughout the sprint.
+I'm Andre (@Andre-831), Scrum Master for Sprint 2. My Sprint 2 issues, in order: #56, #66, #71
+and #72. Issue #73 is ongoing throughout the sprint.
 
 Context:
 - #56 may already be satisfied by the parser changes merged during Sprint 1. Inspect main and
   the existing tests first. If its Definition of Done is already satisfied, do not duplicate
   the change; verify it and tell me that the issue can be closed.
-- #58 sets up the shared Weights & Biases project and private Hugging Face model repository.
-  Commit only placeholder environment-variable names. Never commit real keys or tokens.
 - #66 depends on the demo sample from #57. Each of the 30 questions needs an exact expected
   answer and a recorded verification method.
 - #71 depends on the /api/ask contract from #69. Build against a typed mock matching the
   confirmed contract, then integrate with the real endpoint when it is ready.
+- #72 starts after #67 and #69. Cover guardrails, malformed model output, disallowed keys,
+  missing file_id, no-match answers and unavailable-model errors.
+- Tests for #72 must use fake LLM dependencies and pass without a real API key.
 - Stanley owned the frontend during Sprint 1; coordinate with him before changing established
   frontend patterns.
 - #73 is ongoing Scrum Master work: maintain the board, monitor capacity and dependencies,
@@ -99,7 +100,8 @@ Context:
 Paste the shared prompt, then:
 
 ```text
-I'm Stanley (@stanleys12). My Sprint 2 issues, in order: #61, #65 and #70.
+I'm Stanley (@stanleys12). I am assigned to Story #3 and will coordinate its acceptance
+criteria. My Sprint 2 task issues, in order: #61, #65 and #70.
 
 Context:
 - #61 depends on #58 for W&B and Hugging Face setup, #59 for event-template matching, and #60
@@ -124,14 +126,16 @@ Context:
 
 ---
 
-## Stepan (@stepm01): demo data, query agent and anomaly frontend
+## Stepan (@stepm01): model infrastructure, demo data, query agent and anomaly frontend
 
 Paste the shared prompt, then:
 
 ```text
-I'm Stepan (@stepm01), Product Owner. My Sprint 2 issues, in order: #57, #67 and #64.
+I'm Stepan (@stepm01), Product Owner. My Sprint 2 issues, in order: #58, #57, #67 and #64.
 
 Context:
+- #58 sets up the shared Weights & Biases project and private Hugging Face model repository.
+  Commit only placeholder environment-variable names. Never commit real keys or tokens.
 - #57 creates a reproducible demo sample from whole HDFS blocks so event sequences remain
   intact.
 - Use only test-split blocks. Include WARN lines and at least 50 labelled anomalous blocks.
@@ -156,7 +160,8 @@ Context:
 Paste the shared prompt, then:
 
 ```text
-I'm Gantamir (@Gantaaa). My Sprint 2 issues, in order: #60, #62, #69 and #72.
+I'm Gantamir (@Gantaaa). I am assigned to Story #4 and will coordinate its acceptance
+criteria. My Sprint 2 task issues, in order: #60, #62 and #69.
 
 Context:
 - #60 orders blocks by the timestamp of their first line and creates a 60/20/20 chronological
@@ -173,8 +178,6 @@ Context:
 - #69 owns the /api/ask contract. Confirm it with the team and add it to AGENTS.md in the same
   pull request.
 - The LLM client must go through a FastAPI dependency so tests run without a real API key.
-- #72 starts after #67 and #69. Cover guardrails, malformed model output, disallowed keys,
-  missing file_id, no-match answers and unavailable-model errors.
 - Austin owned OpenSearch work during Sprint 1, and Andre owned upload integration. Coordinate
-  with them on the related parts of #62, #69 and #72.
+  with them on the related parts of #62 and #69, and with Andre on #72 test coverage.
 ```
