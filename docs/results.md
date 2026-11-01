@@ -24,7 +24,8 @@ Score: accuracy on the evaluation questions (see #6).
 
 | Date | Run name | Who | Model | What changed | Accuracy | Avg. time per answer | Cost per 100 questions | W&B | Model |
 |---|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | | |
+| 2026-11-01 | spike16-haiku-4-5 | @stepm01 | `claude-haiku-4-5` | Spike: question → OpenSearch query, 5 questions only, not the eval set ([#16](../spikes/16-llm-query/FINDINGS.md)) | 5/5 | 2.5 s | $0.148 | — | — |
+| 2026-11-01 | spike16-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | Same 5 questions ([#16](../spikes/16-llm-query/FINDINGS.md)) | 5/5 | 2.2 s | $0.025 | — | — |
 
 ## GPU spending
 
