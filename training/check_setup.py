@@ -22,13 +22,8 @@ WANDB_PROJECT = "logwhisperer"  # logging.wandb_project in configs/example.yaml
 
 
 def missing_variables(env: Mapping[str, str]) -> list[str]:
-    """Return the required variables that are unset, empty or still a placeholder."""
-    return [name for name in REQUIRED if _unfilled(env.get(name, "").strip())]
-
-
-def _unfilled(value: str) -> bool:
-    """True for "" and for the TEAM placeholders copied from .env.example."""
-    return value in ("", "TEAM") or value.startswith("TEAM/")
+    """Return the required variables that are unset or empty."""
+    return [name for name in REQUIRED if not env.get(name, "").strip()]
 
 
 def check_repo_id(repo_id: str) -> None:

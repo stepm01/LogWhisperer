@@ -22,15 +22,9 @@ def test_nothing_missing_when_all_filled() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "value"),
-    [
-        ("WANDB_API_KEY", ""),
-        ("HF_TOKEN", "   "),
-        ("WANDB_ENTITY", "TEAM"),
-        ("HF_REPO", "TEAM/logwhisperer-models"),
-    ],
+    ("name", "value"), [("WANDB_API_KEY", ""), ("HF_TOKEN", "   ")]
 )
-def test_empty_or_placeholder_counts_as_missing(name: str, value: str) -> None:
+def test_empty_counts_as_missing(name: str, value: str) -> None:
     assert check_setup.missing_variables({**FILLED, name: value}) == [name]
 
 
@@ -57,7 +51,7 @@ def test_main_names_the_missing_variables(
     for name in check_setup.REQUIRED:
         monkeypatch.delenv(name, raising=False)
     env_file = tmp_path / ".env"
-    env_file.write_text("WANDB_API_KEY=key\nHF_REPO=TEAM/logwhisperer-models\n")
+    env_file.write_text("WANDB_API_KEY=key\nHF_REPO=\n")
 
     with pytest.raises(SystemExit, match="WANDB_ENTITY, HF_TOKEN, HF_REPO"):
         check_setup.main(env_file)

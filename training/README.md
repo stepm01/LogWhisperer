@@ -21,10 +21,10 @@ flowchart LR
 
 Do this once before your first run. It takes about 10 minutes.
 
-1. **Accept the invites** to the W&B team `TEAM` and the Hugging Face organization `TEAM` (check your email). Ask the Product Owner if you didn't get them.
+1. **Accept the invites** to the W&B team `log-whisperer` and the Hugging Face organization `LogWhisperer` (check your email). Ask the Product Owner if you didn't get them.
 2. **Get your keys:**
    - W&B API key: [wandb.ai/authorize](https://wandb.ai/authorize)
-   - Hugging Face token: [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens), type **Write** (or fine-grained with write access to `TEAM/logwhisperer-models`)
+   - Hugging Face token: [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens), type **Write** (or fine-grained with write access to `LogWhisperer/logwhisperer-models`)
 3. **Make your `.env`** at the repo root and paste the keys into it. The team names are already filled in. `.env` is git-ignored; never commit it.
    ```bash
    cp .env.example .env
