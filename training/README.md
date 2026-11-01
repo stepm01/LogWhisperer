@@ -17,6 +17,38 @@ flowchart LR
     E --> F[App loads the<br/>current best model]
 ```
 
+## One-time setup
+
+Do this once before your first run. It takes about 10 minutes.
+
+1. **Accept the invites** to the W&B team `log-whisperer` and the Hugging Face organization `logwhisperer-models` (check your email). Ask the Product Owner if you didn't get them.
+2. **Get your keys:**
+   - W&B API key: [wandb.ai/authorize](https://wandb.ai/authorize)
+   - Hugging Face token: [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens), type **Write** (or fine-grained with write access to `logwhisperer-models/logwhisperer`)
+3. **Make your `.env`** at the repo root and paste the keys into it. The team names are already filled in. `.env` is git-ignored; never commit it.
+   ```bash
+   cp .env.example .env
+   ```
+4. **Install the training tools** (Python 3.11+):
+   ```bash
+   python3 -m venv training/.venv
+   training/.venv/bin/pip install -r training/requirements.txt
+   ```
+5. **Check that it works.** This logs a tiny test run to W&B and uploads `setup-checks/<your HF name>.txt` to the model repo, then prints both links:
+   ```bash
+   training/.venv/bin/python training/check_setup.py
+   ```
+   If something is wrong, it says which key or invite to check.
+
+**On Colab or Kaggle:** there's no `.env`. Add the same four values as notebook secrets (the key icon in Colab, *Add-ons → Secrets* in Kaggle), then set them as environment variables at the top of the notebook:
+
+```python
+import os
+from google.colab import userdata  # Kaggle: from kaggle_secrets import UserSecretsClient
+for name in ("WANDB_API_KEY", "WANDB_ENTITY", "HF_TOKEN", "HF_REPO"):
+    os.environ[name] = userdata.get(name)
+```
+
 ## Step by step: running an experiment
 
 1. **Make a branch**, for example `train/lstm-window-20`.

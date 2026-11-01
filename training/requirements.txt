@@ -1,0 +1,4 @@
+wandb>=0.31,<1
+huggingface_hub>=2.4,<3
+python-dotenv>=1.0,<2
+pytest>=8
