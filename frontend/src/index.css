@@ -671,3 +671,120 @@ select:hover:not(:disabled) {
     display: none;
   }
 }
+
+/* Anomalies */
+
+:root {
+  --flag: #8a5a00;
+  --flag-bg: #fff6e0;
+  --flag-border: #e0b84d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --flag: #e3b341;
+    --flag-bg: #2b2210;
+    --flag-border: #8a6d1f;
+  }
+}
+
+.anomalies {
+  margin-bottom: 24px;
+}
+
+.anomalies-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 4px;
+}
+
+.anomalies-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.anomalies-toggle {
+  margin-left: auto;
+}
+
+.anomalies-help {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.anomalies-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.anomaly-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.anomaly-table th {
+  padding: 6px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.anomaly-table td {
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.anomaly-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.anomaly-table .col-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: inherit;
+  color: var(--focus);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.block-link {
+  margin-right: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.block-link[aria-current='true'] {
+  font-weight: 700;
+}
+
+.tag-flagged {
+  border-color: var(--flag-border);
+  color: var(--flag);
+  font-weight: 600;
+}
+
+.log-table tr.row-flagged td,
+.log-table tbody tr.row-flagged:hover td {
+  background: var(--flag-bg);
+}
+
+.row-selected td:first-child {
+  box-shadow: inset 4px 0 0 var(--focus);
+}
+
+.log-table tr.row-selected td {
+  border-bottom-color: var(--flag-border);
+}
