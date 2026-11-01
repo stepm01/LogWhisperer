@@ -23,4 +23,4 @@ logging:
   wandb_project: logwhisperer     # shared Weights & Biases project
 
 output:
-  hf_repo: LogWhisperer/logwhisperer-models   # private Hugging Face repo
+  hf_repo: logwhisperer-models/logwhisperer   # private Hugging Face repo
