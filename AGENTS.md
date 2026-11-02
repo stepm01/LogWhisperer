@@ -42,6 +42,7 @@ backend/
   requirements.txt
 frontend/              # Vite + React + TypeScript              (#21, #29, #30, #34, #35, Stanley)
 scripts/               # dataset download etc.                  (#23, Gantamir)
+eval/                  # verified question-answering evaluation sets and tools (#66, #70)
 spikes/<issue>-<name>/ # spike code + a short FINDINGS.md; not production code
 training/              # model training code and configs (see training/README.md)
 docs/                  # results, decisions
