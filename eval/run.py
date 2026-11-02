@@ -1,0 +1,319 @@
+"""Score the question box on the evaluation set.
+
+    python -m eval.run --questions eval/questions_v1.jsonl
+
+Uploads the fixed demo sample (or uses ``--file-id``), sends every question to
+``POST /api/ask``, checks each answer against the verified one by answer type
+(see eval/scoring.py), and prints accuracy, average time per answer and total
+cost. ``--record "what changed"`` also adds a row to docs/results.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+import urllib.error
+import urllib.request
+import uuid
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from eval.scoring import is_correct
+from eval.verify import (
+    DEFAULT_QUESTIONS,
+    DEFAULT_SAMPLE,
+    EXPECTED_SAMPLE_SHA256,
+    REPO_ROOT,
+    load_questions,
+    sample_sha256,
+)
+
+RESULTS_MD = REPO_ROOT / "docs/results.md"
+REPORTS_DIR = REPO_ROOT / "data/processed/eval"
+QA_TABLE_HEADER = "| Date | Run name | Who | Model | What changed | Accuracy |"
+
+# USD per million tokens (input, output), from spikes/16-llm-query/ask.py
+# (Anthropic's price list on 2026-10-23). Add a model here before evaluating it.
+PRICES = {
+    "claude-haiku-4-5": (1.00, 5.00),
+    "claude-haiku-5-5": (0.10, 0.50),
+}
+
+Asker = Callable[[str], dict[str, Any]]
+
+
+@dataclass
+class Outcome:
+    """One question's result."""
+
+    id: str
+    answer_type: str
+    expected: Any
+    status: str
+    answer: str
+    read_as: Any
+    correct: bool
+    seconds: float
+    cost_usd: float | None
+    model: str
+
+
+def question_cost(response: dict[str, Any]) -> float | None:
+    """Cost of one answer from its token counts, or None if the response has none.
+
+    The proposed /api/ask contract (#69) doesn't include token counts yet; this
+    reads ``usage: {"input_tokens", "output_tokens"}`` when it does.
+    """
+    usage = response.get("usage")
+    prices = PRICES.get(response.get("model", ""))
+    if not usage or not prices:
+        return None
+    return (
+        usage["input_tokens"] * prices[0] + usage["output_tokens"] * prices[1]
+    ) / 1_000_000
+
+
+def evaluate(
+    questions: list[dict[str, Any]], ask: Asker, clock=time.perf_counter
+) -> list[Outcome]:
+    """Ask every question and score the answer. Errors count as wrong answers."""
+    outcomes = []
+    for question in questions:
+        started = clock()
+        try:
+            response = ask(question["question"])
+            status, answer = response.get("status", "?"), response.get("answer") or ""
+        except Exception as error:  # noqa: BLE001 - one failure shouldn't stop the run
+            response, status, answer = {}, "error", f"{type(error).__name__}: {error}"
+        seconds = clock() - started
+        correct, read_as = (False, None)
+        if status == "answered":
+            correct, read_as = is_correct(
+                question["answer_type"], question["expected"], answer
+            )
+        outcomes.append(
+            Outcome(
+                id=question["id"],
+                answer_type=question["answer_type"],
+                expected=question["expected"],
+                status=status,
+                answer=answer,
+                read_as=read_as,
+                correct=correct,
+                seconds=seconds,
+                cost_usd=question_cost(response),
+                model=response.get("model", ""),
+            )
+        )
+    return outcomes
+
+
+@dataclass
+class Summary:
+    correct: int
+    total: int
+    avg_seconds: float
+    total_cost_usd: float | None
+    by_type: dict[str, str]
+    by_status: dict[str, int]
+
+    @property
+    def accuracy(self) -> float:
+        return self.correct / self.total if self.total else 0.0
+
+
+def summarize(outcomes: list[Outcome]) -> Summary:
+    costs = [o.cost_usd for o in outcomes]
+    by_type: dict[str, list[int]] = {}
+    by_status: dict[str, int] = {}
+    for o in outcomes:
+        right, total = by_type.setdefault(o.answer_type, [0, 0])
+        by_type[o.answer_type] = [right + o.correct, total + 1]
+        by_status[o.status] = by_status.get(o.status, 0) + 1
+    return Summary(
+        correct=sum(o.correct for o in outcomes),
+        total=len(outcomes),
+        avg_seconds=sum(o.seconds for o in outcomes) / len(outcomes)
+        if outcomes
+        else 0.0,
+        total_cost_usd=None if not costs or None in costs else sum(costs),
+        by_type={
+            kind: f"{right}/{total}" for kind, (right, total) in sorted(by_type.items())
+        },
+        by_status=dict(sorted(by_status.items())),
+    )
+
+
+def describe_miss(outcome: Outcome) -> str:
+    """What was wrong, short enough to scan: lists show only what's missing or extra."""
+    if outcome.answer_type == "list" and outcome.read_as is not None:
+        missing = sorted(set(outcome.expected) - set(outcome.read_as))
+        extra = sorted(set(outcome.read_as) - set(outcome.expected))
+        return f"missing {json.dumps(missing)}, extra {json.dumps(extra)}"
+    return (
+        f"expected {json.dumps(outcome.expected)}, read {json.dumps(outcome.read_as)}"
+    )
+
+
+def results_row(
+    summary: Summary,
+    *,
+    run_name: str,
+    who: str,
+    model: str,
+    what_changed: str,
+    today: date,
+) -> str:
+    """A row for the question-answering table in docs/results.md."""
+    cost = (
+        "unknown"
+        if summary.total_cost_usd is None
+        else f"${summary.total_cost_usd / summary.total * 100:.3f}"
+    )
+    return (
+        f"| {today.isoformat()} | {run_name} | {who} | `{model}` | {what_changed} | "
+        f"{summary.correct}/{summary.total} ({summary.accuracy:.0%}) | {summary.avg_seconds:.1f} s | {cost} | — | — |"
+    )
+
+
+def add_results_row(row: str, path: Path = RESULTS_MD) -> None:
+    """Append the row at the end of the question-answering table."""
+    lines = path.read_text().splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(QA_TABLE_HEADER))
+    end = start + 2  # header and separator
+    while end < len(lines) and lines[end].startswith("|"):
+        end += 1
+    lines.insert(end, row)
+    path.write_text("\n".join(lines) + "\n")
+
+
+# --- The live API --------------------------------------------------------------
+
+
+def _post_json(url: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        detail = json.loads(error.read() or b"{}").get("detail", error.reason)
+        raise RuntimeError(f"HTTP {error.code}: {detail}") from None
+
+
+def upload_sample(api: str, sample: Path, timeout: float = 300) -> str:
+    """Upload the demo sample through POST /api/logs/upload and return its file_id."""
+    boundary = uuid.uuid4().hex
+    body = (
+        (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{sample.name}"\r\n'
+            "Content-Type: text/plain\r\n\r\n"
+        ).encode()
+        + sample.read_bytes()
+        + f"\r\n--{boundary}--\r\n".encode()
+    )
+    request = urllib.request.Request(
+        f"{api}/api/logs/upload",
+        data=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.load(response)["file_id"]
+
+
+def api_asker(api: str, file_id: str, timeout: float = 120) -> Asker:
+    return lambda question: _post_json(
+        f"{api}/api/ask", {"file_id": file_id, "question": question}, timeout
+    )
+
+
+# --- Command line --------------------------------------------------------------
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
+    parser.add_argument(
+        "--api", default="http://localhost:8000", help="backend base URL"
+    )
+    parser.add_argument("--file-id", help="an already uploaded copy of the demo sample")
+    parser.add_argument("--sample", type=Path, default=DEFAULT_SAMPLE)
+    parser.add_argument(
+        "--record", metavar="WHAT_CHANGED", help="add a row to docs/results.md"
+    )
+    parser.add_argument(
+        "--who",
+        default="",
+        help="your GitHub handle for the results row, e.g. @stanleys12",
+    )
+    args = parser.parse_args(argv)
+    if args.record and not args.who:
+        parser.error("--record needs --who")
+
+    questions = load_questions(args.questions)
+    file_id = args.file_id
+    if not file_id:
+        if sample_sha256(args.sample) != EXPECTED_SAMPLE_SHA256:
+            raise SystemExit(
+                f"{args.sample} isn't the fixed demo sample; see eval/README.md."
+            )
+        file_id = upload_sample(args.api, args.sample)
+        print(f"uploaded {args.sample.name}: file_id {file_id}")
+
+    outcomes = evaluate(questions, api_asker(args.api, file_id))
+    summary = summarize(outcomes)
+    models = sorted({o.model for o in outcomes if o.model})
+    model = "+".join(models) or "unknown-model"
+
+    for o in outcomes:
+        if not o.correct:
+            print(
+                f"✗ {o.id} [{o.answer_type}] {describe_miss(o)} ({o.status}): {o.answer[:160]}"
+            )
+    cost = (
+        "unknown (no token counts in the response)"
+        if summary.total_cost_usd is None
+        else f"${summary.total_cost_usd:.4f}"
+    )
+    print(
+        f"\naccuracy {summary.correct}/{summary.total} ({summary.accuracy:.0%})  by type {summary.by_type}"
+    )
+    print(f"statuses {summary.by_status}")
+    print(f"average time per answer {summary.avg_seconds:.1f} s  total cost {cost}")
+
+    run_name = f"eval-{args.questions.stem}-{model}"
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    report = REPORTS_DIR / f"{run_name}-{date.today().isoformat()}.json"
+    report.write_text(
+        json.dumps(
+            {"summary": asdict(summary), "outcomes": [asdict(o) for o in outcomes]},
+            indent=2,
+        )
+    )
+    print(f"details: {report}")
+    if args.record:
+        row = results_row(
+            summary,
+            run_name=run_name,
+            who=args.who,
+            model=model,
+            what_changed=args.record,
+            today=date.today(),
+        )
+        add_results_row(row)
+        print(f"added to {RESULTS_MD.relative_to(REPO_ROOT)}:\n{row}")
+
+
+if __name__ == "__main__":
+    main()
