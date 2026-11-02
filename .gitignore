@@ -19,6 +19,7 @@ build/
 # Data and models (stored outside Git, see training/README.md)
 data/raw/
 data/processed/
+data/samples/
 checkpoints/
 wandb/
 *.pt
