@@ -17,7 +17,7 @@ Score: precision, recall and F1 on the **test** set.
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-10-23 | spike17-iforest-tfidf | @stepm01 | HDFS / hdfs_v1 | Baseline: Isolation Forest on TF-IDF event counts, threshold tuned on validation ([#17](../spikes/17-baseline-model/FINDINGS.md)) | 0.843 | 0.578 | 0.686 | — | — |
 | 2026-10-23 | spike17-unseen-vector | @stepm01 | HDFS / hdfs_v1 | Sanity check, not a model: flag count vectors never seen in normal training blocks ([#17](../spikes/17-baseline-model/FINDINGS.md)) | 0.995 | 0.985 | 0.990 | — | — |
-| 2026-11-01 | deeplog-hdfs-v1 | @stanleys12 | HDFS / hdfs_v1 | DeepLog-style LSTM on block event sequences, window 10, END token, k = 5 chosen on validation ([#61](../training/README.md#the-anomaly-model-deeplog-style-lstm-61)) | 0.883 | 0.912 | 0.897 | pending | pending |
+| 2026-11-01 | deeplog-hdfs-v1 | @stanleys12 | HDFS / hdfs_v1 | DeepLog-style LSTM on block event sequences, window 10, END token, k = 5 chosen on validation ([#61](../training/README.md#the-anomaly-model-deeplog-style-lstm-61)) | 0.883 | 0.912 | 0.897 | [run](https://forge.coreweave.com/wandb/log-whisperer/logwhisperer/runs/fq8z70ax) | [model](https://huggingface.co/logwhisperer-models/logwhisperer/tree/main/deeplog-hdfs-v1) |
 
 **Does the LSTM beat the lookup rule? Not on hdfs_v1.** Test F1 is 0.897 against 0.990, though it is far ahead of Isolation Forest (0.686). Two more seeds gave 0.903 and 0.894, so the gap is real, not noise.
 
