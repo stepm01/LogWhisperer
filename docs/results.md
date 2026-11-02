@@ -17,6 +17,12 @@ Score: precision, recall and F1 on the **test** set.
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-10-23 | spike17-iforest-tfidf | @stepm01 | HDFS / hdfs_v1 | Baseline: Isolation Forest on TF-IDF event counts, threshold tuned on validation ([#17](../spikes/17-baseline-model/FINDINGS.md)) | 0.843 | 0.578 | 0.686 | — | — |
 | 2026-10-23 | spike17-unseen-vector | @stepm01 | HDFS / hdfs_v1 | Sanity check, not a model: flag count vectors never seen in normal training blocks ([#17](../spikes/17-baseline-model/FINDINGS.md)) | 0.995 | 0.985 | 0.990 | — | — |
+| 2026-11-01 | deeplog-hdfs-v1 | @stanleys12 | HDFS / hdfs_v1 | DeepLog-style LSTM on block event sequences, window 10, END token, k = 5 chosen on validation ([#61](../training/README.md#the-anomaly-model-deeplog-style-lstm-61)) | 0.883 | 0.912 | 0.897 | pending | pending |
+
+**Does the LSTM beat the lookup rule? Not on hdfs_v1.** Test F1 is 0.897 against 0.990, though it is far ahead of Isolation Forest (0.686). Two more seeds gave 0.903 and 0.894, so the gap is real, not noise.
+
+- **Where it falls short:** most missed anomalies look normal one step at a time. What's wrong with them is the combination of events in the block, which the lookup rule checks directly and a next-event model only sees indirectly. Its false alarms come from normal blocks whose threads interleave in a less common order (mostly events E25, E21 and E18).
+- **Where it can still win:** the lookup rule only works when test blocks repeat count vectors seen in training, which the random split makes easy. It can't score a pattern it has never seen, while the LSTM can. The chronological split (hdfs_v2, #60) is the real test; its row comes once #60 merges.
 
 ## Question answering runs
 

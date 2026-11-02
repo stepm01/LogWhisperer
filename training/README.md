@@ -60,6 +60,20 @@ for name in ("WANDB_API_KEY", "WANDB_ENTITY", "HF_TOKEN", "HF_REPO"):
 6. **Add a row to [`docs/results.md`](../docs/results.md)** with the scores and both links.
 7. **Open a pull request** with your config and results row. Teammates review it like any other code.
 
+## The anomaly model (DeepLog-style LSTM, #61)
+
+```bash
+# data: HDFS_v1.zip from https://zenodo.org/records/8196385 in data/raw/ (unzipping is optional)
+training/.venv/bin/python training/train.py --config training/configs/deeplog_hdfs_v1.yaml
+```
+
+- **What it learns:** for each HDFS block, the ordered list of its log events (one of Loghub's 29 templates per line). An LSTM reads the last 10 events and predicts the next one, including an END event when the block stops. It trains on normal blocks only.
+- **How it flags:** a block is flagged if any of its actual events isn't among the model's top *k* guesses. *k* is chosen on validation and saved with the model.
+- **Speed:** the first run parses all 11.2M lines with the app's own parser (about 3 minutes) and caches them in `data/processed/`. After that, training takes about a minute on an Apple M-series GPU or a Colab GPU, because the 6.9M training windows contain only about 29k distinct ones.
+- **Output:** `data/processed/models/<run_name>/` holds `model.pt` (weights) and `model.json` (settings, event IDs, *k*, scores). The run uploads that folder to Hugging Face under the run name. Use `--no-upload` to skip that.
+- **No keys yet?** It still runs: W&B logs offline (sync later with `wandb sync`), and the upload is skipped.
+- Code: `train.py` (the run), `hdfs.py` (data and splits), `deeplog.py` (the model). Tests: `training/.venv/bin/pytest training/tests`.
+
 ## FAQ
 
 ### Do we train on top of each other's models?
