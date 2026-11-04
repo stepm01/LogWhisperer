@@ -38,6 +38,7 @@ backend/
     api/logs.py        # GET  /api/logs                        (#28, #32, Austin)
     parsing/           # HDFS line parser                      (#24, Andre)
     search/            # OpenSearch client, mapping, indexing, query builder (#27, #32, Austin)
+    ask/               # questions: LLM query agent, guardrails, file context (#67, Stepan)
   tests/               # pytest; fixtures in tests/fixtures/
   requirements.txt
 frontend/              # Vite + React + TypeScript              (#21, #29, #30, #34, #35, Stanley)
@@ -57,7 +58,7 @@ docker-compose.yml     # (#22, Gantamir)
 - **Frontend:** Node 20+, Vite, React, TypeScript (strict), ESLint, the browser `fetch` API.
 - **Search:** OpenSearch 2.x, single node, security plugin disabled for local development only.
 - **Local ports:** backend `8000`, frontend `5173`, OpenSearch `9200`.
-- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
+- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
 - **Data:** the sample everyone tests on is `data/samples/hdfs_100k.log`, created by `scripts/download_hdfs.py` (#23).
 
 ## Contracts (do not change without team agreement)
@@ -122,7 +123,11 @@ Document `_id` is `"{file_id}:{line_no}"`. Mapping:
 
 - `backend/app/parsing`: `parse_line(line: str, line_no: int) -> ParsedLine`
 - `backend/app/search`: `index_lines(file_id: str, lines: list[ParsedLine]) -> int` (returns the number indexed; creates the index with the mapping if missing)
-- The upload endpoint gets `index_lines` through a FastAPI dependency so tests can swap in a fake. **Tests in CI must not need a running OpenSearch.**
+- `backend/app/ask`:
+  - `get_file_context(file_id: str) -> FileContext` (line count, first and last timestamp, level counts)
+  - `generate_query(question: str, file_id: str, context: FileContext, client: anthropic.Anthropic) -> QueryResult`: `status` is `"ok"` (with a guarded `body` for the `logs` index and an `answer_type` of `count`, `lines` or `aggregation`) or `"unsupported"` (with the reason in `explanation`). Raises `ValueError("Question is empty.")` and `LLMUnavailableError` when the API call fails.
+  - `guard_query(raw: dict, file_id: str) -> dict` (the server-side guardrails; raises `UnsafeQueryError`). Every model-written query goes through it before it runs.
+- The upload endpoint gets `index_lines` through a FastAPI dependency so tests can swap in a fake; the ask endpoint gets its LLM client from `get_llm_client` the same way. **Tests in CI must not need a running OpenSearch or an API key.**
 
 ### HTTP API
 
