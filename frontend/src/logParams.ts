@@ -1,6 +1,7 @@
 /**
  * The log page's state as it lives in the URL:
- * `?page=3&size=100&q=exception&level=WARN&level=ERROR&start=2008-11-09T20:30&end=2008-11-09T21:00`
+ * `?page=3&size=100&q=exception&level=WARN&level=ERROR&start=2008-11-09T20:30&end=2008-11-09T21:00`,
+ * plus `block=blk_...` when a block from the anomaly panel is highlighted.
  */
 
 import type { LogsQuery } from './api'
@@ -23,9 +24,12 @@ export interface LogParams {
   page: number
   pageSize: number
   filters: Filters
+  /** The block highlighted from the anomaly panel, or null. */
+  block: string | null
 }
 
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+const BLOCK_ID = /^blk_-?\d+$/
 
 export function readParams(search: string): LogParams {
   const params = new URLSearchParams(search)
@@ -44,10 +48,11 @@ export function readParams(search: string): LogParams {
       start: time('start'),
       end: time('end'),
     },
+    block: BLOCK_ID.test(params.get('block') ?? '') ? params.get('block') : null,
   }
 }
 
-export function toSearchParams({ page, pageSize, filters }: LogParams): URLSearchParams {
+export function toSearchParams({ page, pageSize, filters, block }: LogParams): URLSearchParams {
   const params = new URLSearchParams()
   if (page !== 1) params.set('page', String(page))
   if (pageSize !== DEFAULT_PAGE_SIZE) params.set('size', String(pageSize))
@@ -55,6 +60,7 @@ export function toSearchParams({ page, pageSize, filters }: LogParams): URLSearc
   for (const level of filters.levels) params.append('level', level)
   if (filters.start) params.set('start', filters.start)
   if (filters.end) params.set('end', filters.end)
+  if (block) params.set('block', block)
   return params
 }
 

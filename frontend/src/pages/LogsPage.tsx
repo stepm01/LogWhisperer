@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getLogs, type LogsResponse, type UploadResponse } from '../api'
+import { fetchFlaggedBlocks } from '../anomalies'
+import { getLogs, type AnomalyBlock, type LogsResponse, type UploadResponse } from '../api'
+import AnomalyPanel from '../components/AnomalyPanel'
 import FilterBar from '../components/FilterBar'
 import LogTable from '../components/LogTable'
 import Pagination from '../components/Pagination'
@@ -62,8 +64,9 @@ function LogsPage({ fileId }: { fileId: string }) {
   const upload = uploadFromHistory(fileId)
   const search = useSearch()
   const params = readParams(search)
-  const { page, pageSize, filters } = params
+  const { page, pageSize, filters, block } = params
   const [result, setResult] = useState<Result | null>(null)
+  const [flagged, setFlagged] = useState<Map<string, number> | undefined>(undefined)
   const [attempt, setAttempt] = useState(0)
   const toolbarRef = useRef<HTMLDivElement>(null)
 
@@ -87,6 +90,15 @@ function LogsPage({ fileId }: { fileId: string }) {
     return () => controller.abort()
   }, [fileId, search, key])
 
+  // Flagged blocks mark lines on every page; the panel reports any error itself.
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchFlaggedBlocks(fileId, controller.signal)
+      .then(setFlagged)
+      .catch(() => {})
+    return () => controller.abort()
+  }, [fileId])
+
   const loading = result?.key !== key
   // Keep showing the last good page while the next one loads.
   const shown = result?.data ?? null
@@ -99,6 +111,15 @@ function LogsPage({ fileId }: { fileId: string }) {
   function changePage(next: number, scroll = false) {
     updateParams({ page: next })
     if (scroll) toolbarRef.current?.scrollIntoView({ block: 'start' })
+  }
+
+  /** Shows the block's first line: filters off, so line numbers map straight to pages. */
+  function selectBlock(chosen: AnomalyBlock) {
+    updateParams({
+      filters: NO_FILTERS,
+      page: Math.max(1, Math.ceil(chosen.first_line / pageSize)),
+      block: chosen.block_id,
+    })
   }
 
   function changePageSize(nextSize: number) {
@@ -147,6 +168,13 @@ function LogsPage({ fileId }: { fileId: string }) {
         </p>
       )}
 
+      <AnomalyPanel
+        fileId={fileId}
+        selectedBlock={block}
+        onSelect={selectBlock}
+        onClearSelection={() => updateParams({ block: null })}
+      />
+
       <FilterBar filters={filters} onChange={changeFilters} />
 
       {error && (
@@ -190,7 +218,7 @@ function LogsPage({ fileId }: { fileId: string }) {
 
           {shown.total > 0 ? (
             <div className={`table-wrap${loading ? ' table-loading' : ''}`} aria-busy={loading}>
-              <LogTable items={shown.items} />
+              <LogTable items={shown.items} flagged={flagged} selectedBlock={block} />
             </div>
           ) : (
             <div className={`empty${loading ? ' table-loading' : ''}`} aria-busy={loading}>
