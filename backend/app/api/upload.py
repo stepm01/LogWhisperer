@@ -48,7 +48,9 @@ def _parse_upload(file: UploadFile) -> list[ParsedLine]:
                 status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                 detail="File is larger than 200 MB.",
             )
-        parsed_lines.append(parse_line(raw_line.decode("utf-8"), line_no))
+        parsed_lines.append(
+            parse_line(raw_line.decode("utf-8", errors="replace"), line_no)
+        )
 
     if bytes_read == 0:
         raise HTTPException(

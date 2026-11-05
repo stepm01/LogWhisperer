@@ -98,6 +98,53 @@ def test_upload_parses_indexes_and_returns_statistics(
     ]
 
 
+def test_invalid_utf8_is_replaced_and_every_line_is_indexed(
+    api: tuple[TestClient, Mock],
+) -> None:
+    client, indexer = api
+    content = (
+        b"081109 203615 148 INFO dfs.DataNode: Before\n"
+        b"081109 203616 148 WARN dfs.DataNode: Bad byte \xff\n"
+        b"\n"
+        b"unparseable line with bad byte \xfe\n"
+        b"081109 203617 148 INFO dfs.DataNode: Caf\xc3\xa9 after"
+    )
+
+    response = client.post(
+        "/api/logs/upload",
+        files={"file": ("invalid-utf8.log", content, "text/plain")},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body == {
+        "file_id": body["file_id"],
+        "filename": "invalid-utf8.log",
+        "lines_total": 5,
+        "lines_parsed": 3,
+        "lines_unparsed": 2,
+    }
+    indexer.assert_called_once()
+    indexed_file_id, lines = indexer.call_args.args
+    assert indexed_file_id == body["file_id"]
+    assert [line.line_no for line in lines] == [1, 2, 3, 4, 5]
+    assert [line.raw for line in lines] == [
+        "081109 203615 148 INFO dfs.DataNode: Before",
+        "081109 203616 148 WARN dfs.DataNode: Bad byte \ufffd",
+        "",
+        "unparseable line with bad byte \ufffd",
+        "081109 203617 148 INFO dfs.DataNode: Caf\u00e9 after",
+    ]
+    assert [line.parsed for line in lines] == [True, True, False, False, True]
+    assert [line.message for line in lines] == [
+        "Before",
+        "Bad byte \ufffd",
+        None,
+        None,
+        "Caf\u00e9 after",
+    ]
+
+
 def test_each_upload_gets_a_new_file_id(api: tuple[TestClient, Mock]) -> None:
     client, indexer = api
     files = {"file": ("sample.txt", b"not an HDFS line", "text/plain")}
