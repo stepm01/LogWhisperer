@@ -38,6 +38,7 @@ def test_defaults_and_complete_response_shape(api: tuple[TestClient, Mock]) -> N
         raw="081109 203615 148 INFO dfs.DataNode: Receiving blk_-42\n",
         parsed=True,
         block_ids=["blk_-42"],
+        event_id="E5",
     )
     reader.return_value = (123, [line])
 
@@ -60,6 +61,7 @@ def test_defaults_and_complete_response_shape(api: tuple[TestClient, Mock]) -> N
                 "raw": "081109 203615 148 INFO dfs.DataNode: Receiving blk_-42\n",
                 "parsed": True,
                 "block_ids": ["blk_-42"],
+                "event_id": "E5",
             }
         ],
     }

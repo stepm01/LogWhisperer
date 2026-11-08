@@ -84,6 +84,20 @@ def test_first_last_out_of_range_and_unknown_file(
     retrieval.get_client().close.assert_called_once()
 
 
+def test_documents_from_before_event_matching_are_still_readable(
+    transport: Mock,
+) -> None:
+    response = result(1, [1])
+    del response["hits"]["hits"][0]["_source"]["event_id"]
+    transport.return_value = response
+
+    total, items = read_logs("file-a", 1, 50)
+
+    assert total == 1
+    assert items[0].event_id is None
+    assert items[0].line_no == 1
+
+
 def test_page_ending_at_result_window_uses_one_request(transport: Mock) -> None:
     transport.return_value = result(100_000, list(range(9951, 10_001)))
 
