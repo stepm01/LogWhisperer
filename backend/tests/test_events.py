@@ -1,0 +1,140 @@
+"""Event matching and reference block-count regressions, without external data."""
+
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import pytest
+
+from app.parsing import EventMatcher, parse_line
+
+
+@pytest.mark.parametrize(
+    "event_id,message",
+    [
+        ("E1", "Adding an already existing block blk_1"),
+        ("E2", "Verification succeeded for blk_2"),
+        ("E3", "10.0.0.1:50010 Served block blk_3 to /10.0.0.2"),
+        ("E4", "Got exception while serving blk_4 to /10.0.0.2"),
+        ("E5", "Receiving block blk_5 src: /10.0.0.1:1 dest: /10.0.0.2:2"),
+        ("E6", "Received block blk_6 src: /10.0.0.1 dest: /10.0.0.2 of size 1024"),
+        ("E7", "writeBlock blk_7 received exception java.io.IOException"),
+        ("E8", "PacketResponder 1 for block blk_8 Interrupted"),
+        ("E9", "Received block blk_9 of size 1024 from /10.0.0.1"),
+        ("E10", "PacketResponder 1 Exception java.io.IOException"),
+        ("E11", "PacketResponder 1 for block blk_11 terminating"),
+        ("E12", "10.0.0.1:Exception writing block blk_12 to mirror /10.0.0.2"),
+        ("E13", "Receiving empty packet for block blk_13"),
+        ("E14", "Exception in receiveBlock for block blk_14 java.io.IOException"),
+        (
+            "E15",
+            "Changing block file offset of block blk_15 from 0 to 1 meta file offset to 2",
+        ),
+        ("E16", "10.0.0.1:Transmitted block blk_16 to /10.0.0.2"),
+        (
+            "E17",
+            "10.0.0.1:Failed to transfer blk_17 to /10.0.0.2 got java.io.IOException",
+        ),
+        ("E18", "Starting thread to transfer block blk_18 to /10.0.0.2"),
+        ("E19", "Reopen Block blk_19"),
+        (
+            "E20",
+            "Unexpected error trying to delete block blk_20 BlockInfo not found in volumeMap",
+        ),
+        ("E21", "Deleting block blk_21 file /tmp/blk_21"),
+        ("E22", "BLOCK* NameSystem.allocateBlock: /tmp/test. blk_22"),
+        ("E23", "BLOCK* NameSystem.delete: blk_23 is added to invalidSet of /10.0.0.1"),
+        (
+            "E24",
+            "BLOCK* Removing block blk_24 from neededReplications as it does not belong to any file",
+        ),
+        ("E25", "BLOCK* ask /10.0.0.1 to replicate blk_25 to /10.0.0.2"),
+        (
+            "E26",
+            "BLOCK* NameSystem.addStoredBlock: blockMap updated: /10.0.0.1 is added to blk_26 size 1024",
+        ),
+        (
+            "E27",
+            "BLOCK* NameSystem.addStoredBlock: Redundant addStoredBlock request received for blk_27 on /10.0.0.1 size 1024",
+        ),
+        (
+            "E28",
+            "BLOCK* NameSystem.addStoredBlock: addStoredBlock request received for blk_28 on /10.0.0.1 size 1024 But it does not belong to any file",
+        ),
+        ("E29", "PendingReplicationMonitor timed out block blk_29"),
+    ],
+)
+def test_parser_assigns_each_canonical_event_id(event_id: str, message: str) -> None:
+    parsed = parse_line(f"081109 203615 148 INFO dfs.DataNode: {message}\n", 1)
+
+    assert parsed.parsed is True
+    assert parsed.message == message
+    assert parsed.event_id == event_id
+
+
+def test_more_literal_template_wins_without_reordering_input() -> None:
+    templates = [("E1", "[*]block[*]"), ("E2", "Received block[*]of size[*]")]
+    matcher = EventMatcher(templates)
+
+    assert matcher.match("Received block blk_1 of size 1024") == "E2"
+    assert matcher.event_ids == ["E1", "E2"]
+    assert templates[0] == ("E1", "[*]block[*]")
+
+
+def test_literal_regex_characters_are_escaped() -> None:
+    matcher = EventMatcher([("E1", "literal.+([*])?")])
+
+    assert matcher.match("literal.+(value)?") == "E1"
+    assert matcher.match("literalZZ(value)?") is None
+
+
+def test_matching_covers_the_whole_trimmed_message() -> None:
+    matcher = EventMatcher([("E1", "exact")])
+
+    assert matcher.match("  exact\t") == "E1"
+    assert matcher.match("prefix exact") is None
+    assert matcher.match("exact suffix") is None
+    assert matcher.match("") is None
+    assert EventMatcher([]).match("") is None
+
+
+def test_default_event_columns_keep_the_spikes_order() -> None:
+    assert EventMatcher().event_ids == sorted(f"E{number}" for number in range(1, 30))
+
+
+def event_counts(lines: list[str]) -> dict[str, Counter[str]]:
+    """Count parser output per distinct block ID, like Spike #17."""
+    counts: dict[str, Counter[str]] = defaultdict(Counter)
+    for number, raw in enumerate(lines, 1):
+        parsed = parse_line(raw, number)
+        if parsed.event_id is not None:
+            for block_id in set(parsed.block_ids):
+                counts[block_id][parsed.event_id] += 1
+    return dict(counts)
+
+
+def test_event_counts_match_loghubs_reference_matrix_for_a_complete_block() -> None:
+    # This 12-line fixture contains the complete block from HDFS_v1/HDFS.log.
+    # Expected counts are from preprocessed/Event_occurrence_matrix.csv, not
+    # generated by the matcher. No full dataset or optional dependency is needed.
+    fixture = Path(__file__).parent / "fixtures" / "hdfs_event_counts.log"
+
+    assert event_counts(fixture.read_text(encoding="utf-8").splitlines()) == {
+        "blk_4069624653932564389": Counter(
+            {"E5": 3, "E7": 2, "E8": 1, "E10": 1, "E11": 2, "E14": 2, "E22": 1}
+        )
+    }
+
+
+def test_counting_deduplicates_blocks_per_line_and_skips_unmatched_lines() -> None:
+    lines = [
+        "081109 203615 148 INFO dfs.DataNode: Receiving block blk_1 src: a dest: b",
+        "081109 203616 148 INFO dfs.DataNode: PacketResponder 1 for block blk_1 terminating",
+        "081109 203617 148 INFO dfs.DataNode: BLOCK* ask blk_1 to replicate blk_-2 to blk_1",
+        "081109 203618 148 INFO dfs.DataNode: unfamiliar message about blk_1",
+        "unparseable line about blk_1",
+    ]
+
+    assert event_counts(lines) == {
+        "blk_1": Counter({"E5": 1, "E11": 1, "E25": 1}),
+        "blk_-2": Counter({"E25": 1}),
+    }

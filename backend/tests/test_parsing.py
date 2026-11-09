@@ -3,6 +3,8 @@
 from datetime import datetime
 from pathlib import Path
 
+import pytest
+
 from app.parsing import parse_line
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "hdfs_mixed.log"
@@ -16,6 +18,7 @@ def test_parse_mixed_fixture_preserves_every_line_and_field() -> None:
 
     assert [line.line_no for line in parsed_lines] == [1, 2, 3, 4]
     assert [line.parsed for line in parsed_lines] == [True, True, False, True]
+    assert [line.event_id for line in parsed_lines] == ["E11", "E21", None, None]
     assert [line.raw for line in parsed_lines] == [
         "081109 203615 148 INFO dfs.DataNode$PacketResponder: "
         "PacketResponder 1 for block blk_38865049064139660 terminating",
@@ -107,6 +110,7 @@ def test_parse_unparseable_line() -> None:
         "raw": raw.rstrip("\r\n"),
         "parsed": False,
         "block_ids": [],
+        "event_id": None,
     }
 
 
@@ -119,3 +123,29 @@ def test_parse_line_with_invalid_timestamp_is_unparseable() -> None:
     assert parsed.raw == raw.rstrip("\r\n")
     assert parsed.timestamp is None
     assert parsed.block_ids == []
+    assert parsed.event_id is None
+
+
+@pytest.mark.parametrize(
+    "raw,parsed",
+    [
+        ("081109 203615 148 INFO dfs.DataNode: unfamiliar message about blk_1", True),
+        ("081109 203615 148 INFO dfs.DataNode:", True),
+        (
+            "unparseable line mentioning PacketResponder 1 for block blk_1 terminating",
+            False,
+        ),
+        ("", False),
+        (
+            "081332 256199 148 INFO dfs.DataNode: PacketResponder 1 for block blk_1 terminating",
+            False,
+        ),
+    ],
+)
+def test_unmatched_and_unparsed_lines_have_no_event_id(raw: str, parsed: bool) -> None:
+    result = parse_line(raw, 7)
+
+    assert result.parsed is parsed
+    assert result.event_id is None
+    assert result.line_no == 7
+    assert result.raw == raw

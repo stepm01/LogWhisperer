@@ -36,7 +36,7 @@ backend/
     models.py          # ParsedLine, LogLine (schemas below)   (#20, Andre)
     api/upload.py      # POST /api/logs/upload                 (#25, Andre)
     api/logs.py        # GET  /api/logs                        (#28, #32, Austin)
-    parsing/           # HDFS line parser                      (#24, Andre)
+    parsing/           # HDFS fields (#24, Andre), event matching (#59, Austin)
     search/            # OpenSearch client, mapping, indexing, query builder (#27, #32, Austin)
     ask/               # questions: LLM query agent, guardrails, file context (#67, Stepan)
   tests/               # pytest; fixtures in tests/fixtures/
@@ -92,10 +92,16 @@ class ParsedLine(BaseModel):
     raw: str                        # the original line, always kept
     parsed: bool                    # False -> only line_no and raw are meaningful
     block_ids: list[str] = []
+    event_id: str | None = None     # Loghub E1–E29; None if unparsed or unmatched
 
 class LogLine(ParsedLine):
     file_id: str
 ```
+
+`event_id` is assigned by matching the parsed message against the 29 canonical
+Loghub HDFS_v1 templates. An unmatched message can still have `parsed: true`;
+its other fields remain valid. Existing documents without `event_id` are read
+as `None`. Raw text, block IDs and line numbering are preserved.
 
 ### OpenSearch index `logs`
 
@@ -114,15 +120,23 @@ Document `_id` is `"{file_id}:{line_no}"`. Mapping:
       "message":   { "type": "text" },
       "raw":       { "type": "text" },
       "parsed":    { "type": "boolean" },
-      "block_ids": { "type": "keyword" }
+      "block_ids": { "type": "keyword" },
+      "event_id":  { "type": "keyword" }
     }
   }
 }
 ```
 
+Before bulk indexing into an existing Sprint 1 index, the indexer explicitly
+adds the `event_id` keyword mapping. This does not backfill older documents;
+re-upload a file to assign event IDs to its lines.
+
 ### Internal Python interfaces
 
 - `backend/app/parsing`: `parse_line(line: str, line_no: int) -> ParsedLine`
+- `backend/app/parsing`: `EventMatcher().match(message: str) -> str | None`;
+  `EventMatcher().event_ids` lists the canonical IDs in the spike's lexicographic
+  column order for event-count vectors. The parser reuses one compiled matcher.
 - `backend/app/search`: `index_lines(file_id: str, lines: list[ParsedLine]) -> int` (returns the number indexed; creates the index with the mapping if missing)
 - `backend/app/ask`:
   - `get_file_context(file_id: str) -> FileContext` (line count, first and last timestamp, level counts)
@@ -168,7 +182,8 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
                    "pid": 143, "level": "INFO", "component": "dfs.DataNode$DataXceiver",
                    "message": "Receiving block blk_-1608999687919862906 src: ...",
                    "raw": "081109 203518 143 INFO dfs.DataNode$DataXceiver: Receiving block ...",
-                   "parsed": true, "block_ids": ["blk_-1608999687919862906"] } ] }
+                   "parsed": true, "block_ids": ["blk_-1608999687919862906"],
+                   "event_id": "E5" } ] }
 ```
 
 - `400 {"detail": "start must be an ISO 8601 date-time."}` (same for `end`)

@@ -8,22 +8,33 @@ from app.search.mapping import INDEX_BODY, INDEX_NAME
 
 
 def _ensure_index(client: OpenSearch) -> None:
-    """Create the agreed mapping, tolerating another upload creating it first."""
-    if client.indices.exists(index=INDEX_NAME):
-        return
-    try:
-        client.indices.create(index=INDEX_NAME, body=INDEX_BODY)
-    except RequestError as exc:
-        if exc.error != "resource_already_exists_exception":
-            raise
+    """Create the index or add event_id to an existing Sprint 1 index."""
+    if not client.indices.exists(index=INDEX_NAME):
+        try:
+            client.indices.create(index=INDEX_NAME, body=INDEX_BODY)
+            return
+        except RequestError as exc:
+            if exc.error != "resource_already_exists_exception":
+                raise
+
+    # Set the type before bulk indexing: dynamic mapping would infer text.
+    response = client.indices.put_mapping(
+        index=INDEX_NAME,
+        body={
+            "properties": {"event_id": INDEX_BODY["mappings"]["properties"]["event_id"]}
+        },
+    )
+    if not response["acknowledged"]:
+        raise RuntimeError("Failed to update the logs event_id mapping.")
 
 
 def index_lines(file_id: str, lines: list[ParsedLine]) -> int:
     """Index lines and return their count after refreshing them for search.
 
-    Creates the logs index with the agreed mapping when needed. Empty input
-    returns zero without contacting OpenSearch. Documents are sent in batches
-    of up to 2,000 and use stable IDs, so retrying the same file ID overwrites
+    Creates the logs index with the agreed mapping when needed, or adds the
+    event_id keyword mapping to an existing index. Empty input returns zero
+    without contacting OpenSearch. Documents are sent in batches of up to 2,000
+    and use stable IDs, so retrying the same file ID overwrites
     those lines instead of duplicating them. Input models are not modified.
 
     OpenSearch and bulk errors propagate to the caller. A failed operation may

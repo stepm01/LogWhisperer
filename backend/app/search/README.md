@@ -25,6 +25,25 @@ also prevents a successful return. Earlier batches may have been stored before
 an error. Retrying the same file ID and line numbers overwrites those documents
 instead of creating duplicates. Each new upload supplies a new file ID.
 
+## Event IDs (#59)
+
+The parser assigns each matched message its canonical Loghub HDFS_v1 event ID
+(`E1`–`E29`). Unmatched messages and unparsed lines get `event_id: null`.
+The definitions and matcher are bundled in `app/parsing/events.py`, so parsing
+needs no dataset files, network access or additional dependencies.
+
+New indices include `event_id` as a `keyword`. For an existing index, the indexer
+adds that mapping before sending any documents, including when another upload
+wins the index-creation race. Mapping failures propagate before bulk indexing.
+Older documents remain readable with `event_id: null`; this change does not
+backfill them. Re-upload files to populate their event IDs.
+
+`tests/test_events.py` covers all 29 IDs and compares a complete 12-line block
+fixture with Loghub's independently published event counts. The fixture is the
+complete `blk_4069624653932564389` from `HDFS_v1.zip/HDFS.log`; its expected counts
+come from `preprocessed/Event_occurrence_matrix.csv` in the same archive.
+The dataset archive and 100k sample remain local and git-ignored.
+
 ## Offline tests
 
 From `backend/`, run `pytest` and `ruff check .` with the backend dependencies

@@ -63,6 +63,7 @@ def test_upload_parses_indexes_and_returns_statistics(
         "081109 203617 20 ERROR dfs.DataNode: Disk failure",
     ]
     assert [line.parsed for line in lines] == [True, True, False, True]
+    assert [line.event_id for line in lines] == ["E11", "E21", None, None]
     assert [
         (line.timestamp, line.pid, line.level, line.component, line.message)
         for line in lines
