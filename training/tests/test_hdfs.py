@@ -86,8 +86,32 @@ def test_split_blocks_checks_the_split_file(tmp_path: Path) -> None:
         hdfs.split_blocks(split_file, {**labels, "blk_extra": 1})
 
 
-def test_other_splits_are_refused_for_now(tmp_path: Path) -> None:
-    split_file = tmp_path / "hdfs_v2.json"
-    split_file.write_text(json.dumps({"name": "hdfs_v2", "seed": 42, "parts": {}}))
-    with pytest.raises(SystemExit, match="only hdfs_v1"):
+def test_unknown_splits_are_refused(tmp_path: Path) -> None:
+    split_file = tmp_path / "bgl_v1.json"
+    split_file.write_text(json.dumps({"name": "bgl_v1", "seed": 42, "parts": {}}))
+    with pytest.raises(SystemExit, match="isn't supported"):
         hdfs.split_blocks(split_file, {})
+
+
+def test_split_blocks_reads_the_chronological_split(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import gzip
+
+    import hdfs_v2
+
+    # Ten blocks starting one second apart: 6 train, 2 validation, 2 test.
+    labels = {f"blk_{i}": int(i == 9) for i in range(10)}
+    first = {f"blk_{i}": (f"2008-11-09T20:00:{i:02d}", i + 1) for i in range(10)}
+    cache = tmp_path / "first_lines.json.gz"
+    with gzip.open(cache, "wt", encoding="utf-8") as stored:
+        json.dump(first, stored)
+    monkeypatch.setattr(hdfs_v2, "DEFAULT_CACHE", cache)
+    summary, _ = hdfs_v2.build_split(labels, first)
+    split_file = tmp_path / "hdfs_v2.json"
+    split_file.write_text(json.dumps(summary))
+
+    parts = hdfs.split_blocks(split_file, labels)
+    assert parts["train"] == [f"blk_{i}" for i in range(6)]
+    assert parts["test"] == ["blk_8", "blk_9"]
+
+    with pytest.raises(SystemExit, match="doesn't match"):
+        hdfs.split_blocks(split_file, {b: y for b, y in labels.items() if b != "blk_0"})

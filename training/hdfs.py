@@ -9,6 +9,7 @@ takes a few minutes.
 from __future__ import annotations
 
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -26,6 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = REPO_ROOT / "data/raw/HDFS_v1"
 DATA_ZIP = REPO_ROOT / "data/raw/HDFS_v1.zip"
 CACHE = REPO_ROOT / "data/processed/hdfs_v1_event_sequences.npz"
+SPLITS_DIR = REPO_ROOT / "training/splits"
 
 if str(REPO_ROOT / "backend") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "backend"))
@@ -137,9 +139,10 @@ def ids_checksum(block_ids: Iterable[str]) -> str:
 def split_blocks(split_file: Path, labels: dict[str, int]) -> dict[str, list[str]]:
     """Assign every labelled block to train/validation/test and check the split file's checksums."""
     split = json.loads(split_file.read_text())
+    if split["name"] == "hdfs_v2":
+        return hdfs_v2_parts(split_file, labels)
     if split["name"] != "hdfs_v1":
-        # TODO(#60): read hdfs_v2 (chronological) once its format is merged.
-        raise SystemExit(f"Split {split['name']!r} isn't supported yet; only hdfs_v1.")
+        raise SystemExit(f"Split {split['name']!r} isn't supported; use hdfs_v1 or hdfs_v2.")
     parts: dict[str, list[str]] = {"train": [], "validation": [], "test": []}
     for block_id in labels:
         parts[hdfs_v1_part(block_id, split["seed"])].append(block_id)
@@ -147,4 +150,31 @@ def split_blocks(split_file: Path, labels: dict[str, int]) -> dict[str, list[str
         expected = split["parts"][part]["sha256_of_sorted_ids"]
         if ids_checksum(ids) != expected:
             raise SystemExit(f"{part} blocks don't match {split_file}; is this the same dataset?")
+    return parts
+
+
+def hdfs_v2_parts(split_file: Path, labels: dict[str, int]) -> dict[str, list[str]]:
+    """The chronological split (#60), rebuilt with training/splits/hdfs_v2.py.
+
+    Uses the same first-line cache as that script, but builds it from the zip
+    when the dataset isn't unzipped. Fails if the result differs from the
+    committed checksums.
+    """
+    if str(SPLITS_DIR) not in sys.path:
+        sys.path.insert(0, str(SPLITS_DIR))
+    import hdfs_v2
+
+    if hdfs_v2.DEFAULT_CACHE.is_file() or (DATA_DIR / "HDFS.log").is_file():
+        first = hdfs_v2.load_first_lines(DATA_DIR, hdfs_v2.DEFAULT_CACHE)
+    else:
+        with open_member("HDFS.log") as handle:
+            first = hdfs_v2.first_lines(handle)
+        hdfs_v2.DEFAULT_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(hdfs_v2.DEFAULT_CACHE, "wt", encoding="utf-8") as stored:
+            json.dump(first, stored)
+    summary, parts = hdfs_v2.build_split(labels, first)
+    try:
+        hdfs_v2.check_against_saved(summary, split_file)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
     return parts
