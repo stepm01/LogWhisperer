@@ -10,9 +10,8 @@ pytest.importorskip("torch")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import torch
-
 import deeplog
+import torch
 
 END = deeplog.end_token(3)  # events 1..3, END = 4
 

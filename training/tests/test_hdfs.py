@@ -8,17 +8,10 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("pydantic")  # the backend parser needs it
-pytest.importorskip("sklearn")  # until #59, the event matcher comes from Spike #17
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import hdfs
-
-TEMPLATES = """EventId,EventTemplate
-E1,Receiving block [*] src: [*] dest: [*]
-E2,PacketResponder [*] for block [*] terminating
-E3,Deleting block [*] file [*]
-"""
 
 LINES = [
     "081109 203518 143 INFO dfs.DataNode$DataXceiver: Receiving block blk_1 src: /a dest: /b\n",
@@ -32,23 +25,37 @@ LINES = [
 
 @pytest.fixture
 def sequences() -> hdfs.Sequences:
-    matcher = hdfs.EventMatcher(hdfs.load_templates(io.StringIO(TEMPLATES)))
-    return hdfs.build_sequences(LINES, matcher)
+    return hdfs.build_sequences(LINES)
+
+
+def number(event_id: str) -> int:
+    return hdfs.EVENT_IDS.index(event_id) + 1
+
+
+# The Loghub events in LINES: E5 receiving, E11 terminating, E21 deleting.
+RECEIVING, TERMINATING, DELETING = number("E5"), number("E11"), number("E21")
 
 
 def test_sequences_keep_log_order_per_block(sequences: hdfs.Sequences) -> None:
     by_block = {block: sequences.of(i).tolist() for i, block in enumerate(sequences.block_ids)}
-    assert by_block == {"blk_1": [1, 2], "blk_-2": [1, 3]}
+    assert by_block == {"blk_1": [RECEIVING, TERMINATING], "blk_-2": [RECEIVING, DELETING]}
 
 
 def test_events_are_numbered_from_one(sequences: hdfs.Sequences) -> None:
-    assert sequences.event_ids == ["E1", "E2", "E3"]
+    assert len(sequences.event_ids) == 29
+    assert sequences.event_ids == hdfs.EVENT_IDS
     assert 0 not in sequences.events.tolist()
+
+
+def test_event_numbers_match_the_backend_matcher() -> None:
+    # The saved model's numbering depends on this order; it must not change silently.
+    assert hdfs.EVENT_IDS[:3] == ["E1", "E10", "E11"]
+    assert hdfs.EVENT_IDS[-1] == "E9"
 
 
 def test_a_block_named_twice_on_one_line_counts_once(sequences: hdfs.Sequences) -> None:
     # "Deleting block blk_-2 file /data/blk_-2" names blk_-2 twice
-    assert sequences.of(sequences.index()["blk_-2"]).tolist().count(3) == 1
+    assert sequences.of(sequences.index()["blk_-2"]).tolist().count(DELETING) == 1
 
 
 def test_load_labels() -> None:

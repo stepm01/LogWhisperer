@@ -1,8 +1,8 @@
 """Loghub HDFS_v1 as event sequences: one ordered list of event IDs per block.
 
-Every line goes through the app's own parser (backend/app/parsing) and is mapped
-to one of Loghub's 29 event templates, so the model sees exactly what the app
-will see. The result is cached in data/processed/, because parsing 11.2M lines
+Every line goes through the app's own parser (backend/app/parsing), which also
+matches it to one of Loghub's 29 event templates (#59), so the model sees exactly
+what the app will see. The result is cached in data/processed/, because parsing 11.2M lines
 takes a few minutes.
 """
 
@@ -27,16 +27,13 @@ DATA_DIR = REPO_ROOT / "data/raw/HDFS_v1"
 DATA_ZIP = REPO_ROOT / "data/raw/HDFS_v1.zip"
 CACHE = REPO_ROOT / "data/processed/hdfs_v1_event_sequences.npz"
 
-for path in (REPO_ROOT / "backend", REPO_ROOT / "spikes/17-baseline-model"):
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
+if str(REPO_ROOT / "backend") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "backend"))
 
-from app.parsing import parse_line  # noqa: E402
+from app.parsing import EventMatcher, parse_line  # noqa: E402
 
-# TODO(#59): import EventMatcher from app.parsing once it moves into the backend.
-# The spike's matcher uses the same 29 Loghub templates and reproduces Loghub's
-# event matrix exactly, so the event IDs won't change.
-from baseline import EventMatcher  # noqa: E402
+# Event IDs in the order the model numbers them (1..29), matching the backend.
+EVENT_IDS: list[str] = list(EventMatcher().event_ids)
 
 
 @dataclass(frozen=True)
@@ -75,25 +72,18 @@ def open_member(name: str, data_dir: Path = DATA_DIR, data_zip: Path = DATA_ZIP)
         )
 
 
-def load_templates(handle: IO[str]) -> list[tuple[str, str]]:
-    """Read ``(event_id, template)`` pairs from Loghub's HDFS template CSV."""
-    return [(row["EventId"], row["EventTemplate"]) for row in csv.DictReader(handle)]
-
-
 def load_labels(handle: IO[str]) -> dict[str, int]:
     """Loghub's labels: 1 for an anomalous block, 0 for a normal one."""
     return {row["BlockId"]: int(row["Label"] == "Anomaly") for row in csv.DictReader(handle)}
 
 
-def build_sequences(log_lines: Iterable[str], matcher: EventMatcher) -> Sequences:
+def build_sequences(log_lines: Iterable[str], parse=parse_line) -> Sequences:
     """Collect each block's events in log order. A line naming several blocks counts for each."""
-    number = {event_id: i + 1 for i, event_id in enumerate(matcher.event_ids)}
+    number = {event_id: i + 1 for i, event_id in enumerate(EVENT_IDS)}
     per_block: dict[str, list[int]] = {}
     for line_no, line in enumerate(log_lines, start=1):
-        parsed = parse_line(line, line_no)
-        if not parsed.parsed:
-            continue
-        event_id = matcher.match(parsed.message or "")
+        parsed = parse(line, line_no)
+        event_id = parsed.event_id if parsed.parsed else None
         if event_id is None:
             continue
         for block_id in dict.fromkeys(parsed.block_ids):  # unique, order kept
@@ -107,7 +97,7 @@ def build_sequences(log_lines: Iterable[str], matcher: EventMatcher) -> Sequence
         if block_ids
         else np.zeros(0, dtype=np.int8)
     )
-    return Sequences(block_ids, list(matcher.event_ids), events, offsets)
+    return Sequences(block_ids, list(EVENT_IDS), events, offsets)
 
 
 def load_sequences(cache: Path = CACHE) -> Sequences:
@@ -117,10 +107,8 @@ def load_sequences(cache: Path = CACHE) -> Sequences:
         return Sequences(
             stored["block_ids"].tolist(), stored["event_ids"].tolist(), stored["events"], stored["offsets"]
         )
-    with open_member("preprocessed/HDFS.log_templates.csv") as handle:
-        matcher = EventMatcher(load_templates(handle))
     with open_member("HDFS.log") as handle:
-        sequences = build_sequences(handle, matcher)
+        sequences = build_sequences(handle)
     cache.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         cache,
