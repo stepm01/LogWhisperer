@@ -1,5 +1,6 @@
 """Pure query construction shared by log retrieval requests."""
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -7,6 +8,8 @@ from typing import Any
 from pydantic import TypeAdapter
 
 _DATE_TIME = TypeAdapter(datetime)
+_BLOCK_ID = re.compile(r"blk_-?\d+")
+MAX_BLOCK_IDS = 200
 
 
 @dataclass(frozen=True)
@@ -17,6 +20,7 @@ class LogFilters:
     level: tuple[str, ...] = ()
     start: datetime | None = None
     end: datetime | None = None
+    block_ids: tuple[str, ...] = ()
 
 
 def parse_time_filter(value: str | None, name: str) -> datetime | None:
@@ -34,10 +38,21 @@ def parse_time_filter(value: str | None, name: str) -> datetime | None:
         raise ValueError(f"{name} must be an ISO 8601 date-time.") from exc
 
 
+def parse_block_ids(values: list[str] | None) -> tuple[str, ...]:
+    """Validate repeated block_id values; at most MAX_BLOCK_IDS, each blk_<number>."""
+    if not values:
+        return ()
+    if len(values) > MAX_BLOCK_IDS:
+        raise ValueError(f"At most {MAX_BLOCK_IDS} block IDs are allowed.")
+    if not all(_BLOCK_ID.fullmatch(value) for value in values):
+        raise ValueError("block_id must look like blk_123.")
+    return tuple(values)
+
+
 def build_logs_query(
     file_id: str, filters: LogFilters = LogFilters()
 ) -> dict[str, Any]:
-    """AND file, text, level, and inclusive time constraints without doing I/O."""
+    """AND file, text, level, block, and inclusive time constraints without doing I/O."""
     clauses: dict[str, Any] = {
         "filter": [{"term": {"file_id": file_id}}],
     }
@@ -47,6 +62,9 @@ def build_logs_query(
         ]
     if filters.level:
         clauses["filter"].append({"terms": {"level": list(filters.level)}})
+    if filters.block_ids:
+        # A terms clause matches lines that mention any of the blocks.
+        clauses["filter"].append({"terms": {"block_ids": list(filters.block_ids)}})
     bounds = {}
     if filters.start is not None:
         bounds["gte"] = filters.start.isoformat()

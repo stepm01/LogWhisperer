@@ -173,6 +173,7 @@ All errors use FastAPI's default shape: `{"detail": "Human-readable message."}`.
 | `q` | no | full-text search over `message` and `raw` (US-2) |
 | `level` | no | repeatable: `level=WARN&level=ERROR` (US-2) |
 | `start`, `end` | no | ISO 8601 date-times, inclusive (US-2) |
+| `block_id` | no | repeatable, up to 200: lines whose `block_ids` include any of them (#87) |
 
 Filters combine with AND. Results are sorted by `line_no` ascending. An unknown `file_id` returns `total: 0`.
 
@@ -187,6 +188,8 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 ```
 
 - `400 {"detail": "start must be an ISO 8601 date-time."}` (same for `end`)
+- `400 {"detail": "At most 200 block IDs are allowed."}`
+- `400 {"detail": "block_id must look like blk_123."}` (each value must match `blk_-?\d+`)
 
 **Frontend tip:** until the backend endpoints are merged, mock these exact responses so the frontend and backend meet in the middle.
 
