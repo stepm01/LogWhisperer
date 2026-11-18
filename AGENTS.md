@@ -195,16 +195,33 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 
 ## How we work
 
-1. **One issue per branch**, from the latest `main`: `feature/<issue-number>-<short-name>` (spikes: `spike/<issue-number>-<short-name>`).
+1. **One issue per branch**, from the latest `main`. Course tasks use `task/<task-id>` (see below). Other work uses `feature/<issue-number>-<short-name>` (spikes: `spike/<issue-number>-<short-name>`).
 2. **Small pull requests.** Put `Closes #<n>` in the description and tick the Definition of Done in the PR template.
-3. **At least one teammate reviews** before merging. CI must pass.
+3. **At least one teammate reviews** before merging. CI must pass. Merge with a **merge commit**, not squash or rebase.
 4. **Never commit** secrets, `.env`, datasets, or model files (`.gitignore` covers the common cases).
 5. **Spikes** produce `spikes/<issue>-<name>/FINDINGS.md`: what you tried, what worked, what you recommend. Keep it short.
 6. **Move your card on the Scrum board**: Sprint 1 → In Progress (when you start) → In Review (when your PR is open). It moves to Done on its own when the PR merges and closes the issue. Mention blockers at stand-up.
 
+### Course tasks (graded every sprint)
+
+Each person owns **at least two** tasks per sprint that follow the [course sprint task specification](https://github.com/scottyUX/Software-engineering-in-the-age-of-ai/blob/main/resources/cse115a-sprint-task-specifications.md). That document is the authority; this is the short version.
+
+- **Task ID:** `US-<story>-T-<n>`, from the issue title: "Task 5.1" → `US-5-T-1`. Each ID is used once in this repository, ever. The ID appears in the task file name and front matter, the branch, both tags, the test names and the PR title.
+- **Which tasks count:** one assignee only; at least 2 hours; changes behavior a user or another part of the system can observe (tests-only tasks don't count); finishable in 2–3 days including review.
+- **Steps:**
+  1. Copy [`docs/task-template.md`](docs/task-template.md) to `docs/tasks/sprint-<N>/<task-id>.md` and fill it in. Add a card to the Scrum board.
+  2. `git switch -c task/<task-id>` from an up-to-date `main`.
+  3. Commit the task file **alone**: `git add docs/tasks/sprint-<N>/<task-id>.md && git commit -m "<task-id>: task spec"`. Check `git status` first: nothing else may be staged.
+  4. Before writing any code: `git tag <task-id>-base && git push origin task/<task-id> <task-id>-base`. Never amend, rebase or force-push this commit afterwards.
+  5. Implement, with at least one test per acceptance criterion. Every test name starts with the task ID: `test_US_5_T_1_...` in Python, `'US-5-T-1 ...'` in TypeScript. Tests live in a `tests/` folder or `*.test.ts` files.
+  6. Open the PR from your own account, titled `<task-id>: <title>`. Within `docs/tasks/` it changes only your task file. Before merging, `git log --oneline --reverse origin/main..` must list the task spec commit first.
+  7. After the merge: `git tag <task-id>-done <merge commit sha> && git push origin <task-id>-done`, then add the PR in the Repo Metrics app.
+- **Mistakes:** if the spec commit isn't first, or a tag is wrong, follow "Fixing mistakes" in the course specification, or ask a TA. Don't move a tag a teammate created.
+
 ## Rules for AI agents
 
 - Start by reading this file and the assigned issue. **Propose a plan** (files to create or change, how you'll test) and wait for the human's OK before writing code.
+- For a course task, the task file comes first: write it, commit it alone on `task/<task-id>`, push the `<task-id>-base` tag, and only then write code. Never amend, rebase or force-push that commit, and never move or delete tags without the human's OK.
 - Stay inside the issue's scope and the owner's folders. Don't refactor or "improve" unrelated code.
 - Follow the contracts above exactly: names, fields, status codes, error messages. If something is missing or ambiguous, ask; don't invent a new contract.
 - Write tests alongside the code. Run `pytest` and `ruff check .` (backend) or `npm run lint && npm run build` (frontend) before saying you're done.
