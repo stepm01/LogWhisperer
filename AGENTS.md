@@ -19,7 +19,7 @@ Sprint dates remain unset. Estimates are planning allowances, not time spent.
 
 | Person | GitHub | Sprint 3 work, in order |
 |---|---|---|
-| Austin (Scrum Master) | @austinlien | #63 anomaly API and #68 answer handoff → #99 timeline → #100 range selection; #116 and Scrum ongoing |
+| Austin (Scrum Master) | @austinlien | #63 anomaly API and #68 answer handoff → #99 timeline → #100 range selection; #116 planning and #123 Scrum ongoing |
 | Gantamir | @Gantaaa | #62 scoring fixes → #69 ask API → #115 LLM settings → #113 real anomaly UI → #98 anomaly timestamps → #114 evaluation/scripts CI |
 | Stanley | @stanleys12 | #61 training handoff → #65 anomaly tests → #70 first evaluation; #87 backend block filtering → #104 combined report |
 | Andre | @Andre-831 | #71 ask UI and #72 ask tests; #87 frontend block filtering → #101 timeline tests and speed check |
@@ -231,6 +231,8 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 
 - Backlog and tasks: GitHub issues (`sprint-3` label and Sprint 3 milestone for committed work; #116 records deferred scope)
 - Current kickoff and handoffs: [docs/sprint-3-kickoff.md](docs/sprint-3-kickoff.md)
+- Sprint 3 stand-ups and burnup: [docs/sprint-3-scrum.md](docs/sprint-3-scrum.md)
+- Earlier-sprint materials audit: [docs/sprint-3-preparation.md](docs/sprint-3-preparation.md)
 - Training workflow: `training/README.md`
 - Results: `docs/results.md`
 - Why we chose each tool and approach: `docs/decisions.md` (read before proposing a different tool)

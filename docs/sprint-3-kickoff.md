@@ -1,4 +1,4 @@
-# Sprint 3 kickoff and handoffs
+# Sprint 3 kickoff: starter prompts and handoffs
 
 Finish anomaly detection and question answering, then add the timeline. The
 confirmed allocation, effort estimates and deferred scope live in
@@ -9,6 +9,194 @@ Read [AGENTS.md](../AGENTS.md) and your assigned issue before editing code.
 Use one issue per branch from current `main`, propose the files and validation
 for that issue, and get the human's OK before writing code. Keep existing
 partially implemented tasks with their owners.
+
+Start with the [agent prompts](#starter-prompts), then check the
+[handoff table](#who-starts-where) and
+[pending contracts](#contracts-to-agree-before-dependent-implementation).
+Austin's ongoing Scrum work is tracked in
+[#123](https://github.com/stepm01/LogWhisperer/issues/123); the
+[Scrum notes and burnup guide](sprint-3-scrum.md) covers stand-ups and sprint review.
+The [earlier-sprint materials audit](sprint-3-preparation.md) explains which
+existing resources carry forward and which Sprint 3 equivalents were added.
+
+## Before you start
+
+1. Update a clean checkout of `main` without discarding existing work. PR #122
+   contains this guide until it is reviewed and merged.
+2. Read AGENTS.md, #116 and your assigned issue, plus its existing PR if there
+   is one. Check current GitHub state before repeating any carried-over work.
+3. Make sure your coding agent can read issues (`gh auth login`), or give it
+   the issue text. Credentials stay outside prompts and Git.
+4. Copy the shared prompt and your personal section below into the agent.
+   Start with one issue, keeping the dependency order in #116.
+5. Use the existing setup in [README.md](../README.md),
+   [scripts/README.md](../scripts/README.md), [eval/README.md](../eval/README.md)
+   and [training/README.md](../training/README.md). Anomaly and QA acceptance
+   use the whole-block `hdfs_demo.log`; the first-100k sample remains useful
+   for the upload speed check. #117's model bootstrap fixes and #115's LLM
+   environment wiring must land before treating those live flows as ready.
+
+## Starter prompts
+
+As in the Sprint 1 and Sprint 2 kickoffs, paste the shared prompt first, then
+your personal section. The sections below reflect the confirmed allocation;
+the earlier kickoff assignments are historical.
+
+### Shared prompt
+
+```text
+You are helping me build LogWhisperer, a CSE 115A team project at UC Santa Cruz.
+We are in Sprint 3: finish anomaly detection and question answering, then add
+the timeline. Use the confirmed allocation in issue #116.
+
+Before writing code:
+1. Read AGENTS.md completely, docs/sprint-3-kickoff.md, and my FIRST assigned
+   issue and its linked PRs. Check what is already merged, implemented or reviewed.
+2. Propose a plan for that issue only: files, validation and any missing contract
+   or owner agreement. Wait for my OK before writing code.
+3. Use approved contracts exactly. Pending examples in the kickoff are proposals;
+   get owner agreement before freezing shared mocks or implementing new contracts.
+
+While working:
+- One issue per branch from current main: feature/<issue-number>-<short-name>.
+- Keep work in the assigned areas and coordinate shared files with their owners.
+- Use dependency injection and fakes so tests need no OpenSearch, model or API key.
+- Run pytest and ruff check . from backend/ for backend changes; npm run lint and
+  npm run build from frontend/ for frontend changes. Run the relevant training,
+  evaluation and script checks documented in the kickoff when those areas change.
+- Keep secrets, .env files, datasets, caches and model artifacts out of Git.
+- Preserve the agreed exact-zero count behavior in #68: answered with zero,
+  without evidence citations. Keep #103 pending for the PO's clarification.
+- Work only on the accepted allocation. Additional scope needs a capacity decision.
+- Open a small PR with Closes #<issue>, complete the PR checklist and summarize
+  changes, validation and remaining dependencies. Ongoing planning/process issues
+  stay open until their own completion criteria are satisfied.
+- Use the board's Sprint 3, In progress, In review and Done statuses as in AGENTS.md.
+```
+
+### Austin
+
+Paste the shared prompt, then:
+
+```text
+I'm Austin (@austinlien), Scrum Master for Sprint 3.
+My implementation handoffs are #63 / PR #121 and #68 / PR #118. My new work is
+#99 timeline chart, then #100 drag-to-filter. #116 and #123 are ongoing coordination.
+
+Context:
+- Check the current PRs first: #121 publishes the anomaly endpoint and #118 is
+  ready for review with Stepan requested. Complete their review/merge handoffs.
+- #99 depends on the histogram shape from Stepan's #97 and Gantamir's #98.
+  After those owners agree it, use an exact fixture while the endpoints are built.
+- Show total, WARN and ERROR series and labelled anomaly markers. Follow #99's
+  SVG-first guidance, accessibility, light/dark and phone-width requirements.
+- #100 writes the existing inclusive start/end log filters; agree how bucket-end
+  selection avoids including the following bucket. Preserve the other URL filters.
+- Coordinate frontend/src/api.ts, LogsPage and chart edits with Andre/Gantamir;
+  Stanley is the proposed reviewer for my timeline UI.
+- For Scrum, use docs/sprint-3-scrum.md: maintain the board, record actual stand-up
+  observations and scope changes, and keep dates unset until the team confirms them.
+```
+
+### Gantamir
+
+Paste the shared prompt, then:
+
+```text
+I'm Gantamir (@Gantaaa). My Sprint 3 order is #62 / PR #117 fixes, #69 ask endpoint,
+#115 LLM settings, #113 real anomaly UI, #98 anomaly timestamps, and #114 eval/scripts CI.
+
+Context:
+- #117's remaining findings concern the default model path and complete model
+  bootstrap instructions. Keep existing scoring/storage work and add regressions.
+- #69 adapts #68's AnswerResult; agree the HTTP fields, errors and token usage
+  with Austin, Andre and Stanley before freezing the shared mock.
+- #115 passes the LLM settings through Compose from untracked .env values.
+  Count any overlap with #69 once; real QA/evaluation needs this configuration.
+- #113 integrates #62/#63's real anomaly results with explicit loading/error/empty
+  behavior. Andre is the proposed reviewer for frontend and ask integration.
+- #98 extends #97's histogram and the anomaly mapping/API. Agree timestamp
+  nullability, old-document behavior, bucket boundaries and filters with Stepan
+  and Austin; a fake anomaly reader allows independent work before #62 merges.
+- #114 adds the existing eval/tests and scripts/tests suites to CI without live
+  services, datasets or credentials. Reuse the repository's existing CI conventions.
+- Coordinate shared upload code, router registration and frontend client types.
+```
+
+### Stanley
+
+Paste the shared prompt, then:
+
+```text
+I'm Stanley (@stanleys12), coordinating Story #3. My Sprint 3 work is the #61 / PR #96
+handoff, #65 anomaly tests and #70's first evaluation, then #104's combined report
+when dependencies and capacity allow. My #87 backend work is already in PR #119.
+
+Context:
+- Check #96 and #119 before starting: #96 includes both split results and has
+  Austin's approval; its old merge conflict is resolved. Complete the merge handoff.
+- #65 uses fake scoring/retrieval and checks the stored flagged verdict, grouping,
+  storage, stable ordering, pagination and Story #3's backend acceptance criteria.
+  Finish live integration after #62 and #63 are merged.
+- Stepan coordinates the existing PR #91 scorer fixes; coordinate that handoff
+  rather than duplicating it. #70's live run needs #69 and #115. Record real
+  accuracy, timing and cost evidence; the team/PO must confirm the accuracy target.
+- #104 reads saved QA/detector results without API calls. Agree the JSON fixture
+  and run/split/model metadata first, reusing #91's output and #96's model.json.
+- Report the configured app model separately from evaluated candidates. Preserve
+  the documented result that the LSTM does not beat the lookup rule on these splits.
+- Coordinate docs/results.md edits with the other current experiment/report owners.
+```
+
+### Andre
+
+Paste the shared prompt, then:
+
+```text
+I'm Andre (@Andre-831). My Sprint 3 work is #71 ask UI and #72 ask tests, the
+#87 frontend / PR #120 handoff, and #101 timeline tests and speed checks.
+
+Context:
+- #120 is approved as of the kickoff snapshot. Check whether it has merged before
+  changing its shared frontend files. Integrate it with merged backend PR #119;
+  #87 closes only after both portions are merged and checked together.
+- #71 and #72 use the agreed #69 response. Build against an exact typed mock
+  and fake LLM/search dependencies while Gantamir implements the HTTP adapter.
+- Cover answered, no_match and unsupported states, real line citations and
+  unavailable-model errors. An exact count of zero is answered, not no_match.
+- #101 depends on #97/#98's agreed histogram behavior. Prepare offline coverage,
+  then verify the real demo counts and the issue's speed check after integration.
+- Coordinate frontend/src/api.ts and LogsPage with Austin's timeline work and
+  Gantamir's #113 integration; use separate issue branches and small PRs.
+- My Sprint 2 Scrum Master role has passed to Austin for Sprint 3.
+```
+
+### Stepan
+
+Paste the shared prompt, then:
+
+```text
+I'm Stepan (@stepm01), Product Owner. My Sprint 3 work is coordinating PR #91's
+scoring fixes, #97 histogram backend, and #102 verified questions 31-65. I also
+clarify #103; it remains pending and unassigned until scope/capacity is confirmed.
+
+Context:
+- PR #91 still needs its yes/no scoring and malformed-time fixes. Coordinate with
+  Stanley, keep the existing runner and add regression coverage for both findings.
+- #97 reuses log query/time-filter behavior and exposes the histogram through
+  injected retrieval. Agree bucket/range limits and the #98 flagged-count behavior
+  with Gantamir, Austin and Andre before freezing the frontend fixture.
+- #102 verifies questions against source data and records how_verified; it can
+  start independently of the live LLM endpoint. Reuse the fixed demo sample and
+  verifier. Reserve IDs 66-100 for the pending #103 work.
+- Clarify suitable unsupported/no-match examples in #103 while preserving #68's
+  agreed answered-zero behavior. Additional question work needs an owner/capacity
+  decision before implementation.
+- My review is requested on #118. Check the latest PR state and its validation;
+  the research/model follow-up is also an available review handoff from #116.
+- Keep scope and acceptance decisions in #116 and the owning issues, then update
+  agreed contracts in AGENTS.md in their implementation PRs.
+```
 
 ## Who starts where
 
