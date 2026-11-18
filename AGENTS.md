@@ -138,6 +138,7 @@ re-upload a file to assign event IDs to its lines.
   `EventMatcher().event_ids` lists the canonical IDs in the spike's lexicographic
   column order for event-count vectors. The parser reuses one compiled matcher.
 - `backend/app/search`: `index_lines(file_id: str, lines: list[ParsedLine]) -> int` (returns the number indexed; creates the index with the mapping if missing)
+- `backend/app/search/anomalies`: `build_anomalies_query(file_id: str, flagged_only: bool = True) -> dict` is pure; `read_anomalies(file_id: str, page: int, page_size: int, flagged_only: bool = True) -> tuple[int, str, list[dict]]` returns the exact matching count, model name and stored block items from the `anomalies` index defined in #62. Retrieval owns and closes its client and never loads a scoring model.
 - `backend/app/ask`:
   - `get_file_context(file_id: str) -> FileContext` (line count, first and last timestamp, level counts)
   - `generate_query(question: str, file_id: str, context: FileContext, client: anthropic.Anthropic) -> QueryResult`: `status` is `"ok"` (with a guarded `body` for the `logs` index and an `answer_type` of `count`, `lines` or `aggregation`) or `"unsupported"` (with the reason in `explanation`). Raises `ValueError("Question is empty.")` and `LLMUnavailableError` when the API call fails.
@@ -190,6 +191,33 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 - `400 {"detail": "start must be an ISO 8601 date-time."}` (same for `end`)
 - `400 {"detail": "At most 200 block IDs are allowed."}`
 - `400 {"detail": "block_id must look like blk_123."}` (each value must match `blk_-?\d+`)
+
+**`GET /api/anomalies`** (#63)
+
+| Param | Required | Notes |
+|---|---|---|
+| `file_id` | yes | from the upload response |
+| `flagged_only` | no | default `true`; `false` returns all scored blocks |
+| `page` | no | ≥ 1, default 1 |
+| `page_size` | no | 1–200, default 50 |
+
+```json
+200 { "total": 146, "page": 1, "page_size": 50,
+      "model": "lookup-rule-hdfs-v1",
+      "items": [ { "block_id": "blk_-42", "score": 1.0, "flagged": true,
+                   "first_line": 3, "last_line": 9, "line_count": 4 } ] }
+```
+
+The endpoint reads the stored `flagged` verdict, not a score threshold. Items are
+sorted by `score` descending, then `block_id` ascending so tied scores paginate
+consistently, including beyond OpenSearch's default 10,000-result window.
+`total` counts the matching blocks across all pages. `model` comes from all scored
+blocks in this file, so it is retained even when no blocks match `flagged_only`
+or the requested page is empty. Unknown files, files without scored blocks and a
+missing `anomalies` index return `total: 0`, `items: []` and `model: ""`.
+Invalid/missing parameters use FastAPI's default 422 validation response; search
+failures and incomplete results use `500 {"detail": "Internal Server Error"}`.
+Retrieval is injected through `get_anomaly_reader` for offline tests.
 
 **Frontend tip:** until the backend endpoints are merged, mock these exact responses so the frontend and backend meet in the middle.
 
