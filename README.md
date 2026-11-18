@@ -161,4 +161,4 @@ cd frontend && npm ci && npm run dev
 3. Open a pull request, fill in the template, and get one teammate's review.
 4. Merge only when CI passes and the Definition of Done is checked.
 
-**Read [`AGENTS.md`](AGENTS.md) before you start.** It has the folder layout, data schemas, API contract and team rules. AI coding agents read it automatically. Sprint 1 starter prompts: [`docs/sprint-1-kickoff.md`](docs/sprint-1-kickoff.md).
+**Read [`AGENTS.md`](AGENTS.md) before you start.** It has the folder layout, data schemas, API contract and team rules. AI coding agents read it automatically. Current assignments, dependencies and contract decisions: [`docs/sprint-3-kickoff.md`](docs/sprint-3-kickoff.md). Earlier starter prompts remain in the Sprint 1 and Sprint 2 kickoff guides.
