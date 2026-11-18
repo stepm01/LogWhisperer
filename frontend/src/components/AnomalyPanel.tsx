@@ -28,7 +28,7 @@ function errorMessage(error: unknown): string {
 
 /**
  * The file's blocks ranked by anomaly score, most unusual first. Clicking a block
- * jumps the log table to its lines. "Show only flagged" hides blocks below the
+ * filters the log table to its lines. "Show only flagged" hides blocks below the
  * model's threshold.
  */
 function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection }: AnomalyPanelProps) {
@@ -84,12 +84,12 @@ function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection }: Ano
 
       <p className="anomalies-help">
         Each HDFS block is scored{data?.model ? <> by <code>{data.model}</code></> : null}; higher scores are more
-        unusual. Choose a block to jump to its lines.
+        unusual. Choose a block to show only its lines.
         {selectedBlock && (
           <>
             {' '}
             <button type="button" className="link-button" onClick={onClearSelection}>
-              Clear highlight
+              Clear block filter
             </button>
           </>
         )}
