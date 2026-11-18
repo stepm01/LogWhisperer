@@ -191,6 +191,21 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 - `400 {"detail": "At most 200 block IDs are allowed."}`
 - `400 {"detail": "block_id must look like blk_123."}` (each value must match `blk_-?\d+`)
 
+**`GET /api/logs/histogram`**: lines per time bucket for one file (US-5-T-1)
+
+Takes `file_id` (required), the same optional `q`, `level`, `start`, `end` and `block_id` filters as `GET /api/logs` with the same meaning, and an optional `interval`: one of `1m`, `5m`, `15m`, `1h`, `6h`, `1d`. Without `interval`, the server picks the smallest one that gives at most 200 buckets between the first and last matching line.
+
+```json
+200 { "interval": "15m",
+      "buckets": [ { "start": "2008-11-09T20:30:00", "total": 812,
+                     "levels": { "INFO": 790, "WARN": 22 } } ] }
+```
+
+- Buckets are sorted by `start` (UTC, aligned to the interval) and include empty buckets between the first and last matching line (`"total": 0, "levels": {}`). `total` is the sum of `levels`.
+- Lines without a timestamp (unparsed lines) aren't counted.
+- No matching lines (including an unknown `file_id`) returns `200` with `"buckets": []` and the requested interval, or `"1m"`.
+- `400 {"detail": "interval must be one of 1m, 5m, 15m, 1h, 6h, 1d."}`; the same `start`, `end` and `block_id` errors as `GET /api/logs`.
+
 **Frontend tip:** until the backend endpoints are merged, mock these exact responses so the frontend and backend meet in the middle.
 
 ## How we work

@@ -1,0 +1,143 @@
+"""Count a file's lines per time bucket, by level, for the timeline (US-5-T-1)."""
+
+import copy
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from opensearchpy import NotFoundError, OpenSearch
+
+from app.search.client import get_client
+from app.search.mapping import INDEX_NAME
+from app.search.queries import LogFilters, build_logs_query
+
+# Allowed bucket sizes, smallest first, with their length in seconds.
+INTERVALS: dict[str, int] = {
+    "1m": 60,
+    "5m": 5 * 60,
+    "15m": 15 * 60,
+    "1h": 60 * 60,
+    "6h": 6 * 60 * 60,
+    "1d": 24 * 60 * 60,
+}
+MAX_BUCKETS = 200
+DEFAULT_INTERVAL = "1m"
+BUCKET_FORMAT = "yyyy-MM-dd'T'HH:mm:ss"
+INTERVAL_ERROR = "interval must be one of 1m, 5m, 15m, 1h, 6h, 1d."
+
+
+@dataclass
+class Histogram:
+    """The bucket size used and one entry per bucket, oldest first."""
+
+    interval: str
+    buckets: list[dict[str, Any]] = field(default_factory=list)
+
+
+def parse_interval(value: str | None) -> str | None:
+    """Return a requested interval, or None to choose one; reject unknown sizes."""
+    if value is None:
+        return None
+    if value not in INTERVALS:
+        raise ValueError(INTERVAL_ERROR)
+    return value
+
+
+def choose_interval(first: datetime, last: datetime) -> str:
+    """The smallest interval giving at most MAX_BUCKETS UTC-aligned buckets, else 1d."""
+    start, end = int(first.timestamp()), int(last.timestamp())
+    for name, seconds in INTERVALS.items():
+        if end // seconds - start // seconds + 1 <= MAX_BUCKETS:
+            return name
+    return "1d"
+
+
+def _timestamped_query(file_id: str, filters: LogFilters) -> dict[str, Any]:
+    """The /api/logs filters, plus "has a timestamp" so unparsed lines don't count."""
+    query = copy.deepcopy(build_logs_query(file_id, filters)["query"])
+    query["bool"]["filter"].append({"exists": {"field": "timestamp"}})
+    return query
+
+
+def build_range_query(file_id: str, filters: LogFilters) -> dict[str, Any]:
+    """First and last matching timestamp, used to pick an interval."""
+    return {
+        "query": _timestamped_query(file_id, filters),
+        "size": 0,
+        "aggs": {
+            "first": {"min": {"field": "timestamp"}},
+            "last": {"max": {"field": "timestamp"}},
+        },
+    }
+
+
+def build_histogram_query(
+    file_id: str, filters: LogFilters, interval: str
+) -> dict[str, Any]:
+    """Lines per bucket and level; empty buckets between the ends are kept."""
+    return {
+        "query": _timestamped_query(file_id, filters),
+        "size": 0,
+        "aggs": {
+            "buckets": {
+                "date_histogram": {
+                    "field": "timestamp",
+                    "fixed_interval": interval,
+                    "min_doc_count": 0,
+                    "format": BUCKET_FORMAT,
+                },
+                "aggs": {"levels": {"terms": {"field": "level", "size": 100}}},
+            }
+        },
+    }
+
+
+def parse_histogram(response: dict[str, Any], interval: str) -> Histogram:
+    """Turn the date_histogram response into the API's bucket list."""
+    buckets = []
+    for bucket in response["aggregations"]["buckets"]["buckets"]:
+        levels = {b["key"]: b["doc_count"] for b in bucket["levels"]["buckets"]}
+        buckets.append(
+            {
+                "start": bucket["key_as_string"],
+                "total": sum(levels.values()),
+                "levels": levels,
+            }
+        )
+    return Histogram(interval=interval, buckets=buckets)
+
+
+def _epoch_ms(aggregation: dict[str, Any]) -> datetime | None:
+    millis = aggregation.get("value")
+    return None if millis is None else datetime.fromtimestamp(millis / 1000, UTC)
+
+
+def read_histogram_with(
+    client: OpenSearch, file_id: str, filters: LogFilters, interval: str | None
+) -> Histogram:
+    """Run the range lookup (when choosing an interval) and the histogram."""
+    ranges = client.search(index=INDEX_NAME, body=build_range_query(file_id, filters))
+    first = _epoch_ms(ranges["aggregations"]["first"])
+    last = _epoch_ms(ranges["aggregations"]["last"])
+    if first is None or last is None:
+        return Histogram(interval=interval or DEFAULT_INTERVAL)
+    chosen = interval or choose_interval(first, last)
+    response = client.search(
+        index=INDEX_NAME, body=build_histogram_query(file_id, filters, chosen)
+    )
+    return parse_histogram(response, chosen)
+
+
+def read_histogram(
+    file_id: str, filters: LogFilters = LogFilters(), interval: str | None = None
+) -> Histogram:
+    """Histogram for one file; an unknown file or a missing index gives no buckets."""
+    client = get_client()
+    try:
+        return read_histogram_with(client, file_id, filters, interval)
+    except NotFoundError as exc:
+        if exc.error != "index_not_found_exception":
+            raise
+        return Histogram(interval=interval or DEFAULT_INTERVAL)
+    finally:
+        client.close()
