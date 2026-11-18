@@ -148,6 +148,8 @@ export interface LogsQuery {
   /** ISO 8601 date-times (UTC), both inclusive. */
   start?: string
   end?: string
+  /** Lines mentioning any of these blocks; serialized as repeated block_id values. */
+  block_id?: string[]
 }
 
 /** GET /api/logs: one page of a file's lines, sorted by line_no. Filters combine with AND. */
@@ -159,6 +161,7 @@ export function getLogs(query: LogsQuery, signal?: AbortSignal): Promise<LogsRes
   for (const level of query.level ?? []) params.append('level', level)
   if (query.start) params.set('start', query.start)
   if (query.end) params.set('end', query.end)
+  for (const blockId of query.block_id ?? []) params.append('block_id', blockId)
   return request<LogsResponse>(`/api/logs?${params}`, { signal })
 }
 

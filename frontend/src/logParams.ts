@@ -1,7 +1,7 @@
 /**
  * The log page's state as it lives in the URL:
  * `?page=3&size=100&q=exception&level=WARN&level=ERROR&start=2008-11-09T20:30&end=2008-11-09T21:00`,
- * plus `block=blk_...` when a block from the anomaly panel is highlighted.
+ * plus `block=blk_...` for one block or `flagged=1` for every flagged block.
  */
 
 import type { LogsQuery } from './api'
@@ -24,8 +24,10 @@ export interface LogParams {
   page: number
   pageSize: number
   filters: Filters
-  /** The block highlighted from the anomaly panel, or null. */
+  /** The block selected from the anomaly panel, or null. */
   block: string | null
+  /** Whether the table should include only lines from flagged blocks. */
+  flaggedOnly: boolean
 }
 
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
@@ -35,6 +37,8 @@ export function readParams(search: string): LogParams {
   const params = new URLSearchParams(search)
   const page = Number(params.get('page'))
   const size = Number(params.get('size'))
+  const blockValue = params.get('block') ?? ''
+  const block = BLOCK_ID.test(blockValue) ? blockValue : null
   const time = (key: string) => {
     const value = params.get(key) ?? ''
     return LOCAL_DATE_TIME.test(value) ? value : ''
@@ -48,11 +52,12 @@ export function readParams(search: string): LogParams {
       start: time('start'),
       end: time('end'),
     },
-    block: BLOCK_ID.test(params.get('block') ?? '') ? params.get('block') : null,
+    block,
+    flaggedOnly: block === null && params.get('flagged') === '1',
   }
 }
 
-export function toSearchParams({ page, pageSize, filters, block }: LogParams): URLSearchParams {
+export function toSearchParams({ page, pageSize, filters, block, flaggedOnly }: LogParams): URLSearchParams {
   const params = new URLSearchParams()
   if (page !== 1) params.set('page', String(page))
   if (pageSize !== DEFAULT_PAGE_SIZE) params.set('size', String(pageSize))
@@ -61,6 +66,7 @@ export function toSearchParams({ page, pageSize, filters, block }: LogParams): U
   if (filters.start) params.set('start', filters.start)
   if (filters.end) params.set('end', filters.end)
   if (block) params.set('block', block)
+  else if (flaggedOnly) params.set('flagged', '1')
   return params
 }
 
@@ -81,7 +87,12 @@ export function rangeProblem(filters: Filters): string | null {
  * Builds the API query. The time pickers work in whole minutes, so `start`
  * covers its minute from :00 and `end` covers its minute up to :59.
  */
-export function toLogsQuery(fileId: string, { page, pageSize, filters }: LogParams): LogsQuery {
+export function toLogsQuery(
+  fileId: string,
+  { page, pageSize, filters, block, flaggedOnly }: LogParams,
+  flaggedBlockIds: string[] = [],
+): LogsQuery {
+  const blockIds = block ? [block] : flaggedOnly ? flaggedBlockIds : undefined
   return {
     file_id: fileId,
     page,
@@ -90,5 +101,6 @@ export function toLogsQuery(fileId: string, { page, pageSize, filters }: LogPara
     level: filters.levels.length ? filters.levels : undefined,
     start: filters.start ? `${filters.start}:00` : undefined,
     end: filters.end ? `${filters.end}:59` : undefined,
+    block_id: blockIds?.length ? blockIds : undefined,
   }
 }

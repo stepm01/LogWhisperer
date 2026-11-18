@@ -17,6 +17,8 @@ import {
 } from '../logParams'
 import { navigate, replaceSearch, useSearch } from '../router'
 
+const MAX_BLOCK_IDS = 200
+
 /** Reads the upload result the upload page passed along, if this visit came from there. */
 function uploadFromHistory(fileId: string): UploadResponse | null {
   const state: unknown = window.history.state
@@ -64,18 +66,36 @@ function LogsPage({ fileId }: { fileId: string }) {
   const upload = uploadFromHistory(fileId)
   const search = useSearch()
   const params = readParams(search)
-  const { page, pageSize, filters, block } = params
+  const { page, pageSize, filters, block, flaggedOnly } = params
   const [result, setResult] = useState<Result | null>(null)
   const [flagged, setFlagged] = useState<Map<string, number> | undefined>(undefined)
+  const [flaggedError, setFlaggedError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const toolbarRef = useRef<HTMLDivElement>(null)
+  const activeFlagged = flaggedOnly ? flagged : undefined
+  const activeFlaggedError = flaggedOnly && flaggedError
 
-  const key = `${search}#${attempt}`
+  const flaggedKey = flaggedOnly
+    ? activeFlagged === undefined
+      ? 'loading-flags'
+      : activeFlaggedError
+        ? 'flags-error'
+        : `flags-${activeFlagged.size}`
+    : 'flags-unused'
+  const key = `${search}#${attempt}#${flaggedKey}`
 
   useEffect(() => {
     const controller = new AbortController()
     const current = readParams(search)
-    getLogs(toLogsQuery(fileId, current), controller.signal)
+    const flaggedBlockIds = [...(activeFlagged?.keys() ?? [])]
+
+    if (current.flaggedOnly) {
+      if (activeFlagged === undefined) return () => controller.abort()
+      if (activeFlaggedError || flaggedBlockIds.length > MAX_BLOCK_IDS || flaggedBlockIds.length === 0)
+        return () => controller.abort()
+    }
+
+    getLogs(toLogsQuery(fileId, current, flaggedBlockIds), controller.signal)
       .then((data) => {
         const lastPage = Math.max(1, Math.ceil(data.total / current.pageSize))
         // A page past the end (old link, fewer matches): go to the last page instead.
@@ -88,21 +108,40 @@ function LogsPage({ fileId }: { fileId: string }) {
         setResult((previous) => ({ key, data: previous?.data ?? null, error: message }))
       })
     return () => controller.abort()
-  }, [fileId, search, key])
+  }, [fileId, search, key, activeFlagged, activeFlaggedError])
 
   // Flagged blocks mark lines on every page; the panel reports any error itself.
   useEffect(() => {
     const controller = new AbortController()
     fetchFlaggedBlocks(fileId, controller.signal)
-      .then(setFlagged)
-      .catch(() => {})
+      .then((blocks) => {
+        setFlagged(blocks)
+        setFlaggedError(false)
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setFlagged(new Map())
+        setFlaggedError(true)
+      })
     return () => controller.abort()
-  }, [fileId])
+  }, [fileId, attempt])
 
-  const loading = result?.key !== key
+  const flaggedCount = flagged?.size ?? 0
+  const flaggedFilterError = flaggedOnly
+    ? flaggedError
+      ? 'Could not load flagged blocks.'
+      : flaggedCount > MAX_BLOCK_IDS
+        ? `Only lines in flagged blocks is available for up to ${MAX_BLOCK_IDS} flagged blocks.`
+        : null
+    : null
+  const noFlaggedMatches = flaggedOnly && flagged !== undefined && !flaggedError && flaggedCount === 0
+  const localResult = noFlaggedMatches
+    ? { total: 0, page, page_size: pageSize, items: [] }
+    : null
+  const loading = !localResult && !flaggedFilterError && result?.key !== key
   // Keep showing the last good page while the next one loads.
-  const shown = result?.data ?? null
-  const error = loading ? null : (result?.error ?? null)
+  const shown = flaggedFilterError ? null : (localResult ?? result?.data ?? null)
+  const error = flaggedFilterError ?? (loading ? null : (result?.error ?? null))
 
   const pageCount = shown ? Math.max(1, Math.ceil(shown.total / pageSize)) : 1
 
@@ -113,13 +152,21 @@ function LogsPage({ fileId }: { fileId: string }) {
     if (scroll) toolbarRef.current?.scrollIntoView({ block: 'start' })
   }
 
-  /** Shows the block's first line: filters off, so line numbers map straight to pages. */
+  /** Filters the table to the selected block while preserving the other filters. */
   function selectBlock(chosen: AnomalyBlock) {
     updateParams({
-      filters: NO_FILTERS,
-      page: Math.max(1, Math.ceil(chosen.first_line / pageSize)),
+      page: 1,
       block: chosen.block_id,
+      flaggedOnly: false,
     })
+  }
+
+  function changeFlaggedOnly(next: boolean) {
+    updateParams({ page: 1, block: null, flaggedOnly: next })
+  }
+
+  function clearAllFilters() {
+    updateParams({ page: 1, filters: NO_FILTERS, block: null, flaggedOnly: false })
   }
 
   function changePageSize(nextSize: number) {
@@ -129,7 +176,13 @@ function LogsPage({ fileId }: { fileId: string }) {
   }
 
   const number = (n: number) => n.toLocaleString()
-  const filtered = hasFilters(filters)
+  const filtered = hasFilters(filters) || block !== null || flaggedOnly
+  const canFilterFlagged = !flaggedError && flagged !== undefined && flaggedCount > 0 && flaggedCount <= MAX_BLOCK_IDS
+  let flaggedNote: string | null = null
+  if (flagged === undefined) flaggedNote = 'Loading flagged blocks…'
+  else if (flaggedError) flaggedNote = 'Flagged blocks are unavailable.'
+  else if (flaggedCount === 0) flaggedNote = 'No blocks are flagged.'
+  else if (flaggedCount > MAX_BLOCK_IDS) flaggedNote = `Too many flagged blocks to filter at once (maximum ${MAX_BLOCK_IDS}).`
 
   return (
     <>
@@ -172,10 +225,23 @@ function LogsPage({ fileId }: { fileId: string }) {
         fileId={fileId}
         selectedBlock={block}
         onSelect={selectBlock}
-        onClearSelection={() => updateParams({ block: null })}
+        onClearSelection={() => updateParams({ page: 1, block: null })}
       />
 
       <FilterBar filters={filters} onChange={changeFilters} />
+
+      <div className="toolbar">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={flaggedOnly}
+            disabled={!flaggedOnly && !canFilterFlagged}
+            onChange={(event) => changeFlaggedOnly(event.target.checked)}
+          />
+          Only lines in flagged blocks
+        </label>
+        {flaggedNote && <span className="count">{flaggedNote}</span>}
+      </div>
 
       {error && (
         <div className="alert alert-box" role="alert">
@@ -226,7 +292,7 @@ function LogsPage({ fileId }: { fileId: string }) {
                 <>
                   <p className="empty-title">No lines match these filters.</p>
                   <p>Try other words, more levels, or a wider time range.</p>
-                  <button type="button" onClick={() => changeFilters(NO_FILTERS)}>
+                  <button type="button" onClick={clearAllFilters}>
                     Clear filters
                   </button>
                 </>
