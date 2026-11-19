@@ -1,4 +1,4 @@
-"""Structural and independent-answer checks for questions_v1.jsonl."""
+"""Structural and independent-answer checks for questions_v1.jsonl and v2."""
 
 from pathlib import Path
 
@@ -8,6 +8,7 @@ from eval.verify import (
     DEFAULT_QUESTIONS,
     DEFAULT_SAMPLE,
     EXPECTED_SAMPLE_SHA256,
+    QUESTIONS_V2,
     VERIFIERS,
     load_questions,
     load_records,
@@ -63,7 +64,7 @@ def test_every_question_records_its_verification_command(
 
 
 def test_every_question_has_an_independent_verifier(questions: list[dict]) -> None:
-    assert set(VERIFIERS) == {question["id"] for question in questions}
+    assert {question["id"] for question in questions} <= set(VERIFIERS)
 
 
 def test_query_agent_prompt_examples_are_not_in_the_evaluation_set(
@@ -85,3 +86,64 @@ def test_questions_file_has_one_json_object_per_physical_line() -> None:
 
     assert len(physical_lines) == 30
     assert all(line.startswith("{") and line.endswith("}") for line in physical_lines)
+
+
+# questions_v2.jsonl (Task 6.1, #102): v1 unchanged, then q031 onwards. Task 6.2
+# (#103) appends q066-q100 to the same file, so these checks allow a longer set.
+
+
+@pytest.fixture(scope="module")
+def questions_v2() -> list[dict]:
+    return load_questions(QUESTIONS_V2)
+
+
+def test_v2_keeps_v1_byte_for_byte_and_numbers_the_rest_in_order() -> None:
+    v1 = Path(DEFAULT_QUESTIONS).read_text(encoding="utf-8").splitlines()
+    v2 = Path(QUESTIONS_V2).read_text(encoding="utf-8").splitlines()
+
+    assert v2[:30] == v1
+    assert len(v2) >= 65
+    assert all(line.startswith("{") and line.endswith("}") for line in v2)
+
+
+def test_v2_ids_are_consecutive_and_questions_unique(questions_v2: list[dict]) -> None:
+    ids = [question["id"] for question in questions_v2]
+
+    assert ids == [f"q{number:03d}" for number in range(1, len(ids) + 1)]
+    assert len({question["question"] for question in questions_v2}) == len(ids)
+
+
+def test_v2_new_questions_follow_the_contract(questions_v2: list[dict]) -> None:
+    for question in questions_v2[30:]:
+        assert set(question) == EXPECTED_KEYS
+        assert type(question["expected"]) is ANSWER_TYPES[question["answer_type"]]
+        assert question["question"].strip()
+        assert question["how_verified"].startswith(
+            "python -m eval.verify --questions eval/questions_v2.jsonl"
+            f" --id {question['id']}; direct scan:"
+        )
+
+
+def test_v2_q031_to_q065_cover_every_answer_type(questions_v2: list[dict]) -> None:
+    added = questions_v2[30:65]
+
+    assert added[0]["id"] == "q031"
+    assert added[-1]["id"] == "q065"
+    assert {question["answer_type"] for question in added} == set(ANSWER_TYPES)
+
+
+def test_v2_every_question_has_a_verifier_and_no_prompt_example(
+    questions_v2: list[dict],
+) -> None:
+    texts = {question["question"] for question in questions_v2}
+
+    assert {question["id"] for question in questions_v2} <= set(VERIFIERS)
+    assert PROMPT_EXAMPLES.isdisjoint(texts)
+
+
+@pytest.mark.skipif(not DEFAULT_SAMPLE.exists(), reason="demo sample is git-ignored")
+def test_v2_expected_answers_match_the_fixed_demo_sample(
+    questions_v2: list[dict],
+) -> None:
+    assert sample_sha256(DEFAULT_SAMPLE) == EXPECTED_SAMPLE_SHA256
+    assert verify(questions_v2, load_records(DEFAULT_SAMPLE), None) == []
