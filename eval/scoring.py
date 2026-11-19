@@ -10,8 +10,12 @@ out of the text instead of comparing strings:
   components, block IDs or numbers such as PIDs). Order doesn't matter; a
   missing or an extra item makes the answer wrong.
 - ``time``: the first full timestamp, in ISO, "date time" or HDFS form.
-- ``yes_no``: a leading yes/no, otherwise a negation ("no", "none", "not") or a
-  count of zero means no, and a positive count means yes.
+- ``yes_no``: a leading yes/no. Otherwise each clause of the answer reads as no
+  (a negation such as "no", "none", "not", or a count of zero), yes (a positive
+  count) or neither. Clauses that name what the question asks about (its level,
+  block ID or component) decide; if none does, all clauses do. Clauses that
+  disagree make the answer unreadable, so "There are no WARN lines; 776 INFO
+  lines were logged." is a no to a WARN question, not a yes from the 776.
 
 Anything the rules can't read counts as wrong, and the runner prints the answer
 so a person can check it.
@@ -51,6 +55,11 @@ NUMBER = re.compile(r"(?<![\w.])(?:\d{1,3}(?:,\d{3})+|\d+)(?!\w|\.\d)")
 WORD = re.compile(r"[a-z]+")
 YES_NO_START = re.compile(r"^\W*(yes|no)\b", re.IGNORECASE)
 NEGATION = re.compile(r"\b(no|none|not|never|zero)\b|n't\b", re.IGNORECASE)
+# Clauses end at sentence or list punctuation followed by a space (so "1,061" and
+# "dfs.FSDataset" stay whole) or at a contrasting "but", "while" or "whereas".
+CLAUSE_BREAK = re.compile(
+    r"[.;,:]\s+|\s+(?:but|while|whereas|although)\s+", re.IGNORECASE
+)
 
 
 def _strip_non_answers(text: str) -> str:
@@ -127,25 +136,65 @@ def extract_time(text: str) -> str | None:
         return f"{dates.pop()}T{clock.group()}" if len(dates) == 1 and clock else None
     if match["date"]:
         return f"{match['date']}T{match['time']}"
-    parsed = datetime.strptime(match["hdfs_date"] + match["hdfs_time"], "%y%m%d%H%M%S")
+    try:
+        parsed = datetime.strptime(
+            match["hdfs_date"] + match["hdfs_time"], "%y%m%d%H%M%S"
+        )
+    except ValueError:
+        # Not a real time ("081111 250000"): unreadable, so the answer is wrong.
+        return None
     return parsed.isoformat()
 
 
-def extract_yes_no(text: str) -> bool | None:
-    """True for yes, False for no, None if the answer doesn't say."""
+def _clause_says(clause: str) -> bool | None:
+    """One clause's answer: False if it negates, True for a positive count."""
+    if NEGATION.search(clause):
+        return False
+    count = extract_count(clause)
+    return None if count is None else count > 0
+
+
+def _subject_terms(question: str) -> set[str]:
+    """What a yes/no question asks about: its levels, block IDs and components."""
+    levels = {
+        "WARN" if level == "WARNING" else level for level in LEVEL.findall(question)
+    }
+    return levels | set(BLOCK_ID.findall(question)) | set(COMPONENT.findall(question))
+
+
+def _mentions(clause: str, terms: set[str]) -> bool:
+    found = _subject_terms(clause)
+    return any(term in found for term in terms)
+
+
+def extract_yes_no(text: str, question: str = "") -> bool | None:
+    """True for yes, False for no, None if the answer doesn't say or contradicts itself.
+
+    ``question`` lets clauses about the asked-for subject outweigh clauses about
+    something else.
+    """
     start = YES_NO_START.match(text)
     if start:
         return start.group(1).lower() == "yes"
-    count = extract_count(text)
-    if count is not None:
-        return count > 0
-    if NEGATION.search(text):
-        return False
+    clauses = [clause for clause in CLAUSE_BREAK.split(text) if clause.strip()]
+    terms = _subject_terms(question)
+    about_subject = [clause for clause in clauses if terms and _mentions(clause, terms)]
+    for group in (about_subject, clauses):
+        verdicts = {_clause_says(clause) for clause in group} - {None}
+        if len(verdicts) == 1:
+            return verdicts.pop()
+        if len(verdicts) > 1:
+            return None  # mixed yes and no: unreadable rather than guessed
     return None
 
 
-def is_correct(answer_type: str, expected: Any, answer: str) -> tuple[bool, Any]:
-    """Whether ``answer`` matches ``expected``, and the value read from the answer."""
+def is_correct(
+    answer_type: str, expected: Any, answer: str, question: str = ""
+) -> tuple[bool, Any]:
+    """Whether ``answer`` matches ``expected``, and the value read from the answer.
+
+    ``question`` is only used by ``yes_no``, to find the clauses that answer it.
+    """
     if answer_type == "count":
         got: Any = extract_count(answer)
         return got == expected, got
@@ -158,6 +207,6 @@ def is_correct(answer_type: str, expected: Any, answer: str) -> tuple[bool, Any]
         got = extract_time(answer)
         return got == expected, got
     if answer_type == "yes_no":
-        got = extract_yes_no(answer)
+        got = extract_yes_no(answer, question)
         return got is expected, got
     raise ValueError(f"Unknown answer_type {answer_type!r}")

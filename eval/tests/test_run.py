@@ -147,3 +147,44 @@ def test_describe_miss_for_other_types() -> None:
         read_as=4, correct=False, seconds=0, cost_usd=None, model="",
     )  # fmt: skip
     assert run.describe_miss(outcome) == "expected 3, read 4"
+
+
+def test_malformed_time_answer_is_wrong_and_the_run_continues() -> None:
+    questions = [
+        {"id": "t1", "question": "Last WARN?", "expected": "2008-11-11T10:14:18",
+         "answer_type": "time"},
+        {"id": "t2", "question": "How many?", "expected": 3, "answer_type": "count"},
+    ]  # fmt: skip
+    answers = {
+        "Last WARN?": "The last WARN is 081111 250000.",
+        "How many?": "There are 3 lines.",
+    }
+
+    def ask(question: str) -> dict:
+        return {"status": "answered", "answer": answers[question]}
+
+    outcomes = run.evaluate(questions, ask, clock=ticking_clock())
+
+    assert [(o.id, o.status, o.correct, o.read_as) for o in outcomes] == [
+        ("t1", "answered", False, None),
+        ("t2", "answered", True, 3),
+    ]
+
+
+def test_yes_no_scoring_sees_the_question() -> None:
+    question = {
+        "id": "y1",
+        "question": "Were any WARN lines logged?",
+        "expected": False,
+        "answer_type": "yes_no",
+    }
+
+    def ask(_: str) -> dict:
+        return {
+            "status": "answered",
+            "answer": "There are no WARN lines; 776 INFO lines were logged.",
+        }
+
+    [outcome] = run.evaluate([question], ask, clock=ticking_clock())
+
+    assert (outcome.correct, outcome.read_as) == (True, False)

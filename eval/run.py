@@ -93,7 +93,10 @@ def evaluate(
         correct, read_as = (False, None)
         if status == "answered":
             correct, read_as = is_correct(
-                question["answer_type"], question["expected"], answer
+                question["answer_type"],
+                question["expected"],
+                answer,
+                question["question"],
             )
         outcomes.append(
             Outcome(

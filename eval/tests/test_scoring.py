@@ -167,3 +167,66 @@ def test_extract_yes_no(text: str, expected: bool | None) -> None:
 def test_unknown_answer_type() -> None:
     with pytest.raises(ValueError, match="answer_type"):
         is_correct("essay", "x", "y")
+
+
+# Review of #91: an unrelated count must not turn a "no" into a "yes".
+@pytest.mark.parametrize(
+    ("question_id", "answer", "read_as", "correct"),
+    [
+        # A right "no" that also mentions a positive count of something else.
+        (
+            "q027",
+            "There are no WARN lines in this range; 776 INFO lines were logged.",
+            False,
+            True,
+        ),
+        # A wrong "no" (the block is in WARN lines) must not pass as a "yes".
+        (
+            "q030",
+            "The block is mentioned in 3 INFO lines but not in any WARN line.",
+            False,
+            False,
+        ),
+        # A right "yes" next to a negation about something else.
+        (
+            "q030",
+            "blk_-5139134926908153039 appears in 3 WARN lines; no ERROR line mentions it.",
+            True,
+            True,
+        ),
+        # Clauses about the asked-for level that disagree: unreadable, so wrong.
+        (
+            "q027",
+            "There were no WARN lines in that range, but 3 WARN lines came right after.",
+            None,
+            False,
+        ),
+    ],
+)
+def test_yes_no_reads_the_clause_about_the_question(
+    questions: dict, question_id: str, answer: str, read_as: bool | None, correct: bool
+) -> None:
+    q = questions[question_id]
+    assert is_correct(q["answer_type"], q["expected"], answer, q["question"]) == (
+        correct,
+        read_as,
+    )
+
+
+def test_yes_no_with_mixed_clauses_and_no_question_is_unreadable() -> None:
+    assert (
+        extract_yes_no("There are no WARN lines; 776 INFO lines were logged.") is None
+    )
+
+
+def test_numbers_with_commas_and_component_dots_stay_in_one_clause() -> None:
+    assert extract_yes_no("dfs.FSDataset logged 1,061 such lines.") is True
+
+
+# Review of #91: a timestamp that isn't a real time is unreadable, not a crash.
+@pytest.mark.parametrize(
+    "text", ["The last WARN is 081111 250000.", "At 081341 101418."]
+)
+def test_impossible_hdfs_time_is_unreadable(text: str) -> None:
+    assert extract_time(text) is None
+    assert is_correct("time", "2008-11-11T10:14:18", text) == (False, None)
