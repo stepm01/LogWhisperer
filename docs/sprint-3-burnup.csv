@@ -1,3 +1,4 @@
 date,scope_items,completed_items,notes
 2026-11-18,20,0,"Observed setup snapshot from GitHub and #116; all 20 committed implementation issues open. Sprint start/end unconfirmed; excludes parent stories, #116, #123 and deferred scope."
 2026-11-18,21,4,"Later verified check: #116 accepted #125 as Sprint 3 infrastructure (+1 scope, 2 planned ideal hours, Austin). #61/#63/#68/#87 closed as completed after merges. https://github.com/stepm01/LogWhisperer/issues/116; dates remain unset."
+2026-11-18,21,6,"Subsequent verified check: #62/PR #117 and #104/PR #132 merged and closed as completed during the update. Completed: #61/#62/#63/#68/#87/#104. Scope unchanged; https://github.com/stepm01/LogWhisperer/issues/116."

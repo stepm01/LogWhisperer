@@ -34,13 +34,13 @@ pre-filled.
 - [x] Current-sprint guide and README link point to Sprint 3 in PR #122.
 - [x] #116 and the existing Sprint 3 milestone/board remain the allocation source.
 - [x] Ongoing Scrum work has issue #123 without adding a second hours allowance.
-- [x] Burnup preserves its initial observation and adds a verified 21-item scope / 4-completed snapshot after #125's acceptance.
+- [x] Burnup preserves its initial observation and adds verified snapshots after #125's acceptance; latest is 21 scope / 6 completed after #117/#132 merged.
 - [x] Stand-up, review and retrospective templates are available for future records.
 - [x] Reusable agreements, templates, infrastructure, data and model guides are linked.
 - [x] #125 moved to Sprint 3, assigned to Austin, with its extra 2 ideal hours recorded separately from actual time.
 - [ ] Review and merge #125's separate frontend runner [PR #134](https://github.com/stepm01/LogWhisperer/pull/134) before dependent frontend course tasks.
 - [ ] PR #122 is reviewed and merged so the new instructions reach `main`.
-- [ ] Owners agree the remaining histogram, ask and report contracts in #97/#98/#69/#104.
+- [ ] Owners agree the remaining histogram and ask contracts in #97/#98/#69; report consumers reuse the merged #104 format.
 - [ ] Sprint start/end dates and any remaining estimate decisions are confirmed by the team.
 
 Carry-over code review and integration continue in their owning PRs and issues;

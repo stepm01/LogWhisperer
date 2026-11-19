@@ -20,8 +20,8 @@ Sprint dates remain unset. Estimates are planning allowances, not time spent.
 | Person | GitHub | Sprint 3 work, in order |
 |---|---|---|
 | Austin (Scrum Master) | @austinlien | #63 and #68 merged → #125 frontend tests (2 h) → #99 timeline → #100 range selection; #116 planning and #123 Scrum ongoing |
-| Gantamir | @Gantaaa | #62 scoring approved, awaiting merge → #69 ask API → #115 LLM settings → #113 real anomaly UI → #98 anomaly timestamps → #114 evaluation/scripts CI |
-| Stanley | @stanleys12 | #61 and #87 merged → #65 anomaly tests → #70 first evaluation → #104 combined report |
+| Gantamir | @Gantaaa | #62 scoring merged → #69 ask API → #115 LLM settings → #113 real anomaly UI → #98 anomaly timestamps → #114 evaluation/scripts CI |
+| Stanley | @stanleys12 | #61, #87 and #104 merged; #65 anomaly tests → #70 first evaluation |
 | Andre | @Andre-831 | #87 merged; #71 ask UI and #72 ask tests → #101 timeline tests and speed check; dependent frontend work needs #125 |
 | Stepan (Product Owner) | @stepm01 | Coordinate PR #91 scoring fixes → #97 histogram API → #102 verified questions 31–65; clarify #103 |
 

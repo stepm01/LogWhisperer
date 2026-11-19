@@ -67,6 +67,9 @@ partial implementations and draft PRs are still incomplete issues.
 A later check on the same date records the accepted #125 scope addition and
 4 completed issues: #61, #63, #68 and #87, all closed as completed after their
 PRs merged. Preserve the initial observation; neither row invents sprint dates.
+The subsequent observation reaches 6 completed after #62 / PR #117 and
+#104 / PR #132 merged during the update; scope remains 21. These are ordered
+checks on the same day, not records of meetings or estimates of work hours.
 
 After each stand-up, count the same explicit scope list. Count an issue as
 completed only when it is closed as completed and the required work/review is
