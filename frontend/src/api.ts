@@ -135,6 +135,38 @@ export interface LogsResponse {
   items: LogLine[]
 }
 
+export type AskStatus = 'answered' | 'no_match' | 'unsupported'
+
+/** POST /api/ask response. Evidence is capped at 20 stored log lines by the backend. */
+export interface AskResponse {
+  status: AskStatus
+  answer: string
+  query: Record<string, unknown> | null
+  lines: LogLine[]
+  model: string
+  took_ms: number
+}
+
+/**
+ * True while POST /api/ask (#69) isn't merged: answers come from a typed local
+ * fixture instead. Set `VITE_MOCK_ASK=true` in `.env` (see `.env.example`).
+ */
+export const MOCK_ASK = import.meta.env.VITE_MOCK_ASK === 'true'
+
+/** POST /api/ask: ask one plain-English question about an uploaded file. */
+export async function askQuestion(fileId: string, question: string, signal?: AbortSignal): Promise<AskResponse> {
+  if (MOCK_ASK) {
+    const { mockAsk } = await import('./mocks/mockAsk')
+    return mockAsk(fileId, question, signal)
+  }
+  return request<AskResponse>('/api/ask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file_id: fileId, question }),
+    signal,
+  })
+}
+
 export interface LogsQuery {
   file_id: string
   /** 1-based; the backend defaults to 1. */
@@ -173,6 +205,8 @@ export interface AnomalyBlock {
   first_line: number
   last_line: number
   line_count: number
+  first_timestamp?: string | null
+  last_timestamp?: string | null
 }
 
 export interface AnomaliesResponse {

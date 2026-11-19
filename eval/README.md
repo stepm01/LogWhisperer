@@ -53,6 +53,63 @@ backend/.venv/bin/ruff check eval
 The five exact example questions embedded in the #67 query-agent prompt are
 intentionally excluded from this set.
 
+## Score the question box
+
+With the backend running:
+
+```bash
+python -m eval.run --questions eval/questions_v1.jsonl
+```
+
+The runner checks that `data/samples/hdfs_demo.log` is the fixed sample,
+uploads it through `POST /api/logs/upload`, sends each question to
+`POST /api/ask`, and prints accuracy (overall and per answer type), the
+average time per answer and the total cost. Every wrong answer is printed with
+what the runner read from it, so you can check the verdict. Full details go to
+`data/processed/eval/` (git-ignored).
+
+- `--file-id <id>`: reuse a copy of the sample you already uploaded.
+- `--api <url>`: a backend other than `http://localhost:8000`.
+- `--record "what changed" --who @you`: also add a row to `docs/results.md`.
+
+### Without the ask endpoint (`--direct`)
+
+To score without starting the backend, answer each question in this process
+with the same backend functions `/api/ask` calls (`get_file_context`,
+`generate_query`, `generate_answer`). It needs OpenSearch and
+`ANTHROPIC_API_KEY`, but no running backend:
+
+```bash
+pip install -r backend/requirements.txt
+docker compose up -d opensearch
+set -a && . ./.env && set +a   # ANTHROPIC_API_KEY, and LLM_MODEL if you change it
+python -m eval.run --direct
+```
+
+The runner checks the sample as above, then parses and indexes it itself the
+way `POST /api/logs/upload` does, under a new `file_id`. `--file-id <id>` reuses
+a copy that's already indexed. Without `ANTHROPIC_API_KEY` it stops before
+indexing anything. `--api` isn't used.
+
+**How answers are compared** (`eval/scoring.py`): by `answer_type`, never by
+string match. Counts take the first number that isn't a time, date, block ID,
+component or line citation ("two" counts as 2). Lists compare as sets of the
+same kind of item (levels, components, block IDs or numbers), so order doesn't
+matter but a missing or extra item does. Times accept ISO, "date time" and HDFS
+forms. Yes/no reads a leading yes/no; otherwise the answer is split into
+clauses (at punctuation, "and", "but", ...) and each reads as no (a negation or
+a zero count) or yes (a positive count). The clauses most about the question
+decide: those naming its level first, then those naming more of its block IDs
+and components. Clauses that disagree make the answer unreadable. Unreadable
+answers, including impossible timestamps, count as wrong, as does an answer
+whose status isn't `answered`.
+
+**Cost** comes from token counts. The runner reads
+`usage: {"input_tokens", "output_tokens"}` from each `/api/ask` response (with
+`--direct`, from `generate_answer`'s token counts, query step included) and
+prices it with `PRICES` in `eval/run.py`. Without token counts, cost shows as
+unknown.
+
 ## Accuracy report
 
 After a question run (`python -m eval.run`), put the question box's accuracy

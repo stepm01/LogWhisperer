@@ -18,6 +18,7 @@ def block(number: int = 1, *, score: float = 1.0, flagged: bool = True) -> dict:
     return {
         "block_id": f"blk_{number}", "score": score, "flagged": flagged,
         "first_line": number, "last_line": number + 9, "line_count": 4,
+        "first_timestamp": "2008-11-09T20:36:10", "last_timestamp": "2008-11-09T20:36:30",
     }
 
 

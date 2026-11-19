@@ -21,6 +21,14 @@ On the log page, choosing an unusual block filters the table to that block and s
 
 `GET /api/anomalies` isn't merged yet, so the "Unusual blocks" panel can use sample data instead: set `VITE_MOCK_ANOMALIES=true` in `.env` (`.env.example` already does), then upload the demo sample `data/samples/hdfs_demo.log` (made by `scripts/make_demo_sample.py`, #57). The sample flags its 150 labelled anomalous blocks with made-up scores, and the panel says "Sample anomaly data". Without the flag, the panel says scores aren't available yet. Delete `src/mocks/` and the flag once #63 is merged.
 
+### Sample question answers (until #69)
+
+Set `VITE_MOCK_ASK=true` in `.env` to use the question and answer panel without
+the ask endpoint or an API key. The mock's normal answer cites line 1 of
+`hdfs_demo.log`. Questions containing `cpu`, `unknown`, or `errors` demonstrate
+the unsupported, no-match, and answered-zero states. Remove the flag and mock
+after `POST /api/ask` is merged.
+
 To see the "Connected" status, start the backend too:
 
 ```bash
@@ -34,7 +42,25 @@ uvicorn app.main:app --reload --port 8000
 ```bash
 npm run lint
 npm run build
+npm test
 ```
+
+`npm test` runs Vitest once and exits, using jsdom for browser APIs, React Testing
+Library to render components, and jest-dom for readable DOM assertions. Tests
+need no backend, OpenSearch, dataset or API key. The frontend CI job runs them
+after lint and build; a test failure fails the job.
+
+Put component tests in `src/**/*.test.tsx` and non-JSX tests in `src/**/*.test.ts`.
+Import `describe`, `it`, `expect` and mocks from `vitest` explicitly; the shared
+setup adds DOM matchers and cleans up rendered components after every test.
+For a graded task, start each test name with its task ID, for example
+`it('US-5-T-3 shows a marker for flagged buckets', ...)`. The `Setup-125` tests
+in `src/components/LogTable.test.tsx` demonstrate the runner for infrastructure
+work and are not a graded course task.
+
+Use fake HTTP responses for components that load data. jsdom does not perform
+real layout, so check responsive layout, color themes and browser interactions
+in a browser as well. These tests complement those checks.
 
 ## Layout
 
@@ -43,6 +69,8 @@ npm run build
 - `src/logParams.ts`: the log page's URL state (page, rows per page, filters and block selection) and how it maps to `GET /api/logs`
 - `src/pages/`: one component per page
 - `src/components/`: `LogTable` (marks lines in flagged blocks), `AnomalyPanel` (flagged blocks by score; choosing one filters the table to its lines), `Pagination`, `FilterBar`, and `BackendStatus` (the top-bar indicator that checks `/api/health`)
+- `src/components/AskPanel.tsx`: asks a question, shows its cited answer and reveals evidence in `LogTable`
 - `src/anomalies.ts`: loads every flagged block of a file for the table
-- `src/mocks/`: sample `GET /api/anomalies` answers until #63 is merged
+- `src/mocks/`: typed anomaly and question-answer fixtures used behind explicit environment flags
 - `src/index.css`: all styles; colors are variables at the top
+- `src/test/setup.ts`: shared Vitest DOM matchers and component cleanup
