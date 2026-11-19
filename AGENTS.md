@@ -22,7 +22,7 @@ Sprint dates remain unset. Estimates are planning allowances, not time spent.
 | Austin (Scrum Master) | @austinlien | #63 and #68 merged → #125 frontend tests (2 h) → #99 timeline → #100 range selection; #116 planning and #123 Scrum ongoing |
 | Gantamir | @Gantaaa | #62 scoring merged → #69 ask API → #115 LLM settings → #113 real anomaly UI → #98 anomaly timestamps → #114 evaluation/scripts CI |
 | Stanley | @stanleys12 | #61, #87 and #104 merged; #65 anomaly tests → #70 first evaluation |
-| Andre | @Andre-831 | #87 merged; #71 ask UI and #72 ask tests → #101 timeline tests and speed check; dependent frontend work needs #125 |
+| Andre | @Andre-831 | #87 merged; #71 ask UI and #72 ask tests → #108 summary endpoint → #101 timeline tests and speed check; dependent frontend work needs #125 |
 | Stepan (Product Owner) | @stepm01 | Coordinate PR #91 scoring fixes → #97 histogram API → #102 verified questions 31–65; clarify #103 |
 
 **Issue names** follow one pattern: `Sprint N · Type – Title`.
@@ -34,10 +34,11 @@ Sprint dates remain unset. Estimates are planning allowances, not time spent.
 
 Work only on the confirmed allocation above. **#103** stays pending and unassigned
 until the Product Owner clarifies its answer-status examples and capacity is
-confirmed. **#105–#112** remain outside the committed allocation, including the
-accuracy page, final accuracy run, summaries and model switching. Keep parent
-stories open until their acceptance criteria pass. Sprint 1 and Sprint 2 kickoff
-guides are historical; use this guide and #116 for current assignments.
+confirmed. **#105–#107 and #109–#112** remain outside the committed allocation,
+including the accuracy page, final accuracy run, remaining summaries and model
+switching. #108 is the accepted exception assigned to Andre. Keep parent stories
+open until their acceptance criteria pass. Sprint 1 and Sprint 2 kickoff guides
+are historical; use this guide and #116 for current assignments.
 
 ## Repository layout
 
@@ -174,6 +175,35 @@ One document per `(file_id, block_id)`, written after an upload is scored. Docum
 
 `score` is higher for more unusual blocks. `flagged` is the model's own verdict and is not always `score >= some cutoff` (the LSTM flags by rank). `first_line`/`last_line` are the `line_no` of the block's first and last line and `line_count` counts every line that mentions the block. `model` is the name of the model that scored it. `first_timestamp`/`last_timestamp` are the `timestamp` of the block's lowest and highest `line_no` that has one (unparsed lines are skipped), in the same format as a log line's `timestamp`; they are left out when no line of the block has a time. Blocks stored before they existed have no such fields (re-upload the file to add them). A block is every distinct `block_ids` value found in the file; a block with no matched events is stored with `flagged: false`.
 
+### OpenSearch index `summaries`
+
+One cached checked root-cause summary per `(file_id, block_id, model)`. Document
+`_id` is `"{file_id}:{block_id}:{model}"`. Mapping:
+
+```json
+{
+  "mappings": {
+    "properties": {
+      "file_id": { "type": "keyword" },
+      "block_id": { "type": "keyword" },
+      "model": { "type": "keyword" },
+      "status": { "type": "keyword" },
+      "sentences": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "text" },
+          "line_nos": { "type": "integer" }
+        }
+      }
+    }
+  }
+}
+```
+
+Both `summarized` and `insufficient_evidence` results are cached. The latter has
+an empty `sentences` list. A different configured model uses a different cache
+document. A missing index or document is a cache miss, not an error.
+
 ### Internal Python interfaces
 
 - `backend/app/parsing`: `parse_line(line: str, line_no: int) -> ParsedLine`
@@ -187,6 +217,9 @@ One document per `(file_id, block_id)`, written after an upload is scored. Docum
   - `score_blocks(lines: list[ParsedLine], model: AnomalyModel) -> list[BlockResult]` groups lines by `block_ids` and scores each block in one batch.
   - `index_anomalies(file_id: str, blocks: list[BlockResult]) -> int` (returns the number indexed; creates the index with the mapping if missing, or adds the two time fields to an index made without them). `BlockResult` also carries `first_timestamp` and `last_timestamp` (`datetime | None`).
 - `backend/app/search/anomalies`: `build_anomalies_query(file_id: str, flagged_only: bool = True) -> dict` is pure; `read_anomalies(file_id: str, page: int, page_size: int, flagged_only: bool = True) -> tuple[int, str, list[dict]]` returns the exact matching count, model name and stored block items from the `anomalies` index defined in #62. Retrieval owns and closes its client and never loads a scoring model.
+- `backend/app/search/summaries`:
+  - `read_summary(client: OpenSearch, file_id: str, block_id: str, model: str) -> SummaryResult | None` reads and validates one cached checked result. A missing index/document returns `None`.
+  - `store_summary(client: OpenSearch, file_id: str, block_id: str, result: SummaryResult) -> None` creates the mapping if needed and stores the result with `refresh="wait_for"`.
 - `backend/app/ask`:
   - `get_file_context(file_id: str) -> FileContext` (line count, first and last timestamp, level counts)
   - `generate_query(question: str, file_id: str, context: FileContext, client: anthropic.Anthropic) -> QueryResult`: `status` is `"ok"` (with a guarded `body` for the `logs` index and an `answer_type` of `count`, `lines` or `aggregation`) or `"unsupported"` (with the reason in `explanation`). Raises `ValueError("Question is empty.")` and `LLMUnavailableError` when the API call fails.
@@ -197,7 +230,9 @@ One document per `(file_id, block_id)`, written after an upload is scored. Docum
     - An exact count of zero returns `"answered"` with `"There are 0 matching log lines."`, no citations and no answer-model call. This is a confirmed count, not insufficient evidence.
     - Other empty results, a missing index, or unusable/refused model output return `"no_match"` and `"I don't know."`. Unsupported queries preserve the query agent's explanation and do no I/O.
     - Empty questions raise `ValueError("Question is empty.")`; answer API failures raise `LLMUnavailableError`. Unsafe queries, search failures and incomplete search results propagate rather than becoming guessed answers. A supplied search client belongs to the caller; otherwise the function creates and closes one.
-- The upload endpoint gets `index_lines`, the block scorer and `index_anomalies` through FastAPI dependencies so tests can swap in fakes; the ask endpoint gets its LLM client from `get_llm_client`, its file context reader from `get_context_reader` and its search client from `get_answer_search_client` the same way. **Tests in CI must not need a running OpenSearch or an API key.**
+  - `fetch_block_lines(client, file_id: str, block_id: str) -> list[LogLine]` reads at most 200 lines for exactly that file and block in line order.
+  - `summarize_block(block_id: str, lines: list[LogLine], client: anthropic.Anthropic, model: str | None = None) -> SummaryResult` returns `summarized` with at most five checked cited sentences, or `insufficient_evidence` with none.
+- The upload endpoint gets `index_lines`, the block scorer and `index_anomalies` through FastAPI dependencies so tests can swap in fakes; the ask endpoint gets its LLM client from `get_llm_client`, its file context reader from `get_context_reader` and its search client from `get_answer_search_client` the same way. The summary endpoint reuses `get_llm_client` and gets one endpoint-owned OpenSearch client from `get_summary_search_client`. **Tests in CI must not need a running OpenSearch or an API key.**
 
 ### HTTP API
 
@@ -294,6 +329,33 @@ missing `anomalies` index return `total: 0`, `items: []` and `model: ""`.
 Invalid/missing parameters use FastAPI's default 422 validation response; search
 failures and incomplete results use `500 {"detail": "Internal Server Error"}`.
 Retrieval is injected through `get_anomaly_reader` for offline tests.
+
+**`GET /api/anomalies/{block_id}/summary`** (#108): query parameter `file_id`
+is required. It accepts any block that exists in the file; the anomaly frontend
+normally calls it for flagged blocks, but the endpoint does not recheck the
+stored anomaly verdict.
+
+```json
+200 { "status": "summarized",
+      "sentences": [
+        { "text": "The block was allocated but never stored.",
+          "line_nos": [69736, 69737] }
+      ],
+      "model": "claude-haiku-5-5", "took_ms": 1840 }
+```
+
+- `status` is `summarized` or `insufficient_evidence`; the latter has an empty
+  `sentences` list. Every summarized sentence is checked by `summarize_block`
+  and cites only returned lines. Token usage is not exposed.
+- Results are cached in `summaries` by file, block and configured model. A cache
+  hit does not fetch log lines or call the language model. Both statuses cache.
+- `400 {"detail": "block_id must look like blk_123."}` for a malformed block.
+- `404 {"detail": "Block not found in this file."}` when the block has no lines
+  in that file, including when the `logs` index is missing.
+- `422` (FastAPI's default) when `file_id` is missing.
+- `502 {"detail": "The language model is unavailable."}` for a model outage.
+- `500 {"detail": "Internal Server Error"}` for search, invalid-cache or cache
+  write failures; an uncached result is never returned as though it were saved.
 
 **`POST /api/ask`** (#69): JSON body `{"file_id": "3f2a9c...", "question": "How many ERROR lines are there?"}`
 
