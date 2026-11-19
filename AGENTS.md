@@ -227,6 +227,23 @@ Retrieval is injected through `get_anomaly_reader` for offline tests.
 
 **Frontend tip:** until the backend endpoints are merged, mock these exact responses so the frontend and backend meet in the middle.
 
+### Accuracy report (`eval/results/latest_report.json`)
+
+Written by `python -m eval.report` (US-6-T-3) and served by the Accuracy page (US-6-T-4):
+
+```json
+{ "generated_at": "2026-11-18T21:00:00Z",
+  "questions": { "model": "claude-haiku-5-5", "set": "questions_v1", "total": 30, "correct": 24,
+                 "by_answer_type": { "count": { "total": 12, "correct": 11 } } },
+  "detector": { "model": "lookup-rule",
+                "splits": { "hdfs_v1": { "precision": 0.995, "recall": 0.985, "f1": 0.990 },
+                            "hdfs_v2": { "precision": 0.956, "recall": 1.000, "f1": 0.978 } } } }
+```
+
+- `generated_at` is UTC, to the second, ending in `Z`.
+- `questions` comes from the latest `eval.run` details file. `by_answer_type` has one entry per answer type in the set.
+- `detector.model` is `lookup-rule` (the default, used by the app's scoring) or `deeplog`. Its `splits` are the test scores recorded for those runs in `docs/results.md`.
+
 ## How we work
 
 1. **One issue per branch**, from the latest `main`. Course tasks use `task/<task-id>` (see below). Other work uses `feature/<issue-number>-<short-name>` (spikes: `spike/<issue-number>-<short-name>`).
