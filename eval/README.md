@@ -77,10 +77,11 @@ string match. Counts take the first number that isn't a time, date, block ID,
 component or line citation ("two" counts as 2). Lists compare as sets of the
 same kind of item (levels, components, block IDs or numbers), so order doesn't
 matter but a missing or extra item does. Times accept ISO, "date time" and HDFS
-forms. Yes/no reads a leading yes/no; otherwise each clause reads as no (a
-negation or a zero count) or yes (a positive count), the clauses naming what the
-question asks about decide, and clauses that disagree make the answer
-unreadable. Unreadable answers, including impossible timestamps, count as
+forms. Yes/no reads a leading yes/no; otherwise the answer is split into
+clauses (at punctuation, "and", "but", ...) and each reads as no (a negation or
+a zero count) or yes (a positive count). The clauses most about the question
+decide: those naming its level first, then those naming more of its block IDs
+and components. Clauses that disagree make the answer unreadable. Unreadable answers, including impossible timestamps, count as
 wrong, as does an answer whose status isn't `answered`.
 
 **Cost** comes from token counts. The runner reads
