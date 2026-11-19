@@ -40,6 +40,7 @@ backend/
     parsing/           # HDFS fields (#24, Andre), event matching (#59, Austin)
     search/            # OpenSearch client, mapping, indexing, query builder (#27, #32, Austin)
     ask/               # questions: LLM query agent, guardrails, file context (#67, Stepan)
+    anomaly/           # scoring uploads for unusual blocks: model, grouping, `anomalies` index (#62, Gantamir)
   tests/               # pytest; fixtures in tests/fixtures/
   requirements.txt
 frontend/              # Vite + React + TypeScript              (#21, #29, #30, #34, #35, Stanley)
@@ -49,6 +50,7 @@ spikes/<issue>-<name>/ # spike code + a short FINDINGS.md; not production code
 training/              # model training code and configs (see training/README.md)
 docs/                  # results, decisions
 data/                  # git-ignored: raw datasets and samples
+models/                # git-ignored: model files such as the anomaly model (see MODEL_PATH)
 docker-compose.yml     # (#22, Gantamir)
 ```
 
@@ -60,7 +62,7 @@ docker-compose.yml     # (#22, Gantamir)
 - **Frontend:** Node 20+, Vite, React, TypeScript (strict), ESLint, the browser `fetch` API.
 - **Search:** OpenSearch 2.x, single node, security plugin disabled for local development only.
 - **Local ports:** backend `8000`, frontend `5173`, OpenSearch `9200`.
-- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
+- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`) and `MODEL_PATH` (the anomaly model file, default `models/baseline_lookup.json`; create it with `python training/export_lookup_model.py`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
 - **Data:** the sample everyone tests on is `data/samples/hdfs_100k.log`, created by `scripts/download_hdfs.py` (#23).
 
 ## Contracts (do not change without team agreement)
@@ -132,6 +134,29 @@ Before bulk indexing into an existing Sprint 1 index, the indexer explicitly
 adds the `event_id` keyword mapping. This does not backfill older documents;
 re-upload a file to assign event IDs to its lines.
 
+### OpenSearch index `anomalies`
+
+One document per `(file_id, block_id)`, written after an upload is scored. Document `_id` is `"{file_id}:{block_id}"`. Mapping:
+
+```json
+{
+  "mappings": {
+    "properties": {
+      "file_id":    { "type": "keyword" },
+      "block_id":   { "type": "keyword" },
+      "score":      { "type": "float" },
+      "flagged":    { "type": "boolean" },
+      "first_line": { "type": "integer" },
+      "last_line":  { "type": "integer" },
+      "line_count": { "type": "integer" },
+      "model":      { "type": "keyword" }
+    }
+  }
+}
+```
+
+`score` is higher for more unusual blocks. `flagged` is the model's own verdict and is not always `score >= some cutoff` (the LSTM flags by rank). `first_line`/`last_line` are the `line_no` of the block's first and last line and `line_count` counts every line that mentions the block. `model` is the name of the model that scored it. A block is every distinct `block_ids` value found in the file; a block with no matched events is stored with `flagged: false`.
+
 ### Internal Python interfaces
 
 - `backend/app/parsing`: `parse_line(line: str, line_no: int) -> ParsedLine`
@@ -139,6 +164,11 @@ re-upload a file to assign event IDs to its lines.
   `EventMatcher().event_ids` lists the canonical IDs in the spike's lexicographic
   column order for event-count vectors. The parser reuses one compiled matcher.
 - `backend/app/search`: `index_lines(file_id: str, lines: list[ParsedLine]) -> int` (returns the number indexed; creates the index with the mapping if missing)
+- `backend/app/anomaly`:
+  - `AnomalyModel`: `name: str` and `score(sequences: Sequence[Sequence[str]]) -> list[BlockScore]`. It takes the ordered event IDs of many blocks at once and returns one `BlockScore(score, flagged)` per block, so the LSTM (#61) can replace the baseline without changing the API.
+  - `get_anomaly_model() -> AnomalyModel` loads the file at `MODEL_PATH` on first use (not at startup) and raises `AnomalyModelUnavailableError` if it is missing or doesn't match the parser's event IDs.
+  - `score_blocks(lines: list[ParsedLine], model: AnomalyModel) -> list[BlockResult]` groups lines by `block_ids` and scores each block in one batch.
+  - `index_anomalies(file_id: str, blocks: list[BlockResult]) -> int` (returns the number indexed; creates the index with the mapping if missing)
 - `backend/app/search/anomalies`: `build_anomalies_query(file_id: str, flagged_only: bool = True) -> dict` is pure; `read_anomalies(file_id: str, page: int, page_size: int, flagged_only: bool = True) -> tuple[int, str, list[dict]]` returns the exact matching count, model name and stored block items from the `anomalies` index defined in #62. Retrieval owns and closes its client and never loads a scoring model.
 - `backend/app/ask`:
   - `get_file_context(file_id: str) -> FileContext` (line count, first and last timestamp, level counts)
@@ -150,7 +180,7 @@ re-upload a file to assign event IDs to its lines.
     - An exact count of zero returns `"answered"` with `"There are 0 matching log lines."`, no citations and no answer-model call. This is a confirmed count, not insufficient evidence.
     - Other empty results, a missing index, or unusable/refused model output return `"no_match"` and `"I don't know."`. Unsupported queries preserve the query agent's explanation and do no I/O.
     - Empty questions raise `ValueError("Question is empty.")`; answer API failures raise `LLMUnavailableError`. Unsafe queries, search failures and incomplete search results propagate rather than becoming guessed answers. A supplied search client belongs to the caller; otherwise the function creates and closes one.
-- The upload endpoint gets `index_lines` through a FastAPI dependency so tests can swap in a fake; the ask endpoint gets its LLM client from `get_llm_client`, its file context reader from `get_context_reader` and its search client from `get_answer_search_client` the same way. **Tests in CI must not need a running OpenSearch or an API key.**
+- The upload endpoint gets `index_lines`, the block scorer and `index_anomalies` through FastAPI dependencies so tests can swap in fakes; the ask endpoint gets its LLM client from `get_llm_client`, its file context reader from `get_context_reader` and its search client from `get_answer_search_client` the same way. **Tests in CI must not need a running OpenSearch or an API key.**
 
 ### HTTP API
 
@@ -162,14 +192,18 @@ All errors use FastAPI's default shape: `{"detail": "Human-readable message."}`.
 
 ```json
 201 { "file_id": "3f2a9c...", "filename": "hdfs_100k.log",
-      "lines_total": 100000, "lines_parsed": 99987, "lines_unparsed": 13 }
+      "lines_total": 100000, "lines_parsed": 99987, "lines_unparsed": 13,
+      "blocks_total": 7940, "blocks_flagged": 667 }
 ```
 
 - `400 {"detail": "File is empty."}`
 - `400 {"detail": "Only .log and .txt files are supported."}`
 - `413 {"detail": "File is larger than 200 MB."}`
+- `500 {"detail": "The anomaly model is not available."}` when the model file at `MODEL_PATH` is missing or unusable. Blocks are scored before anything is indexed, so nothing is written. If storing the results fails after the lines were indexed, the upload returns `500 {"detail": "Internal Server Error"}` and the lines stay indexed.
 
-`file_id` is a new UUID4 hex string per upload.
+`file_id` is a new UUID4 hex string per upload. `blocks_total` is the number of distinct blocks in the file and `blocks_flagged` how many the model flagged (see the `anomalies` index).
+
+The baseline model (`lookup-rule-hdfs-v1`) judges whole blocks. Uploads that start or end in the middle of blocks, such as the first 100k lines of the raw HDFS log, get more false flags: on that cut, about 8% of blocks are flagged and roughly a quarter of those are truly anomalous. Use `data/samples/hdfs_demo.log` (whole blocks) to demo anomaly flagging.
 
 **`GET /api/logs`**
 
@@ -245,6 +279,23 @@ Retrieval is injected through `get_anomaly_reader` for offline tests.
 - `500 {"detail": "Internal Server Error"}` for an unsafe query, a search failure or an incomplete search result; no guessed answer is returned
 
 **Frontend tip:** until the backend endpoints are merged, mock these exact responses so the frontend and backend meet in the middle.
+
+### Accuracy report (`eval/results/latest_report.json`)
+
+Written by `python -m eval.report` (US-6-T-3) and served by the Accuracy page (US-6-T-4):
+
+```json
+{ "generated_at": "2026-11-18T21:00:00Z",
+  "questions": { "model": "claude-haiku-5-5", "set": "questions_v1", "total": 30, "correct": 24,
+                 "by_answer_type": { "count": { "total": 12, "correct": 11 } } },
+  "detector": { "model": "lookup-rule",
+                "splits": { "hdfs_v1": { "precision": 0.995, "recall": 0.985, "f1": 0.990 },
+                            "hdfs_v2": { "precision": 0.956, "recall": 1.000, "f1": 0.978 } } } }
+```
+
+- `generated_at` is UTC, to the second, ending in `Z`.
+- `questions` comes from the latest `eval.run` details file. `by_answer_type` has one entry per answer type in the set.
+- `detector.model` is `lookup-rule` (the default, used by the app's scoring) or `deeplog`. Its `splits` are the test scores recorded for those runs in `docs/results.md`.
 
 ## How we work
 

@@ -1,0 +1,117 @@
+"""Anomaly models: score each block's sequence of events.
+
+Every model takes the ordered event IDs of many blocks at once and returns one
+``BlockScore`` per block, so a sequence model (the LSTM from #61) can replace
+the lookup rule without changing the API or the stored documents.
+"""
+
+import json
+import os
+from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Protocol
+
+from app.parsing import EventMatcher
+
+DEFAULT_MODEL_PATH = "models/baseline_lookup.json"
+# backend/app/anomaly/model.py -> the repository root, where the exporter writes models/.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+LOOKUP_RULE_TYPE = "lookup-rule"
+
+
+class AnomalyModelUnavailableError(RuntimeError):
+    """The model file is missing or unusable; scoring can't run."""
+
+
+@dataclass(frozen=True)
+class BlockScore:
+    """How unusual one block is. Higher score = more unusual."""
+
+    score: float
+    flagged: bool
+
+
+class AnomalyModel(Protocol):
+    """What scoring needs from a model. ``name`` is stored with every result."""
+
+    name: str
+
+    def score(self, sequences: Sequence[Sequence[str]]) -> list[BlockScore]:
+        """Score each block's ordered event IDs; one result per sequence, in order."""
+        ...
+
+
+class LookupRuleModel:
+    """Flags a block whose event counts no normal training block had.
+
+    This is the "unseen count vector" rule from Spike #17. It only recognises
+    patterns it was trained on, and it judges whole blocks: a block cut short by
+    an upload that starts or ends mid-block is more likely to look unseen.
+    A block with no matched events has nothing to judge, so it isn't flagged.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        event_ids: Sequence[str],
+        normal_vectors: set[tuple[int, ...]],
+    ) -> None:
+        self.name = name
+        self.event_ids = list(event_ids)
+        self._column = {event_id: index for index, event_id in enumerate(self.event_ids)}
+        self._normal_vectors = normal_vectors
+
+    def score(self, sequences: Sequence[Sequence[str]]) -> list[BlockScore]:
+        results = []
+        for sequence in sequences:
+            counts = [0] * len(self.event_ids)
+            for event_id in sequence:
+                column = self._column.get(event_id)
+                if column is not None:
+                    counts[column] += 1
+            unseen = any(counts) and tuple(counts) not in self._normal_vectors
+            results.append(BlockScore(score=1.0 if unseen else 0.0, flagged=unseen))
+        return results
+
+    @classmethod
+    def load(cls, path: Path) -> "LookupRuleModel":
+        """Read a model file written by ``training/export_lookup_model.py``."""
+        try:
+            data = json.loads(path.read_text())
+            if data["type"] != LOOKUP_RULE_TYPE:
+                raise ValueError(f"unknown model type {data['type']!r}")
+            event_ids = list(data["event_ids"])
+            vectors = {tuple(int(count) for count in row) for row in data["normal_vectors"]}
+            if any(len(row) != len(event_ids) for row in vectors):
+                raise ValueError("a vector doesn't have one count per event ID")
+            name = str(data["name"])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise AnomalyModelUnavailableError(f"Can't read model file {path}: {exc}") from exc
+
+        expected = EventMatcher().event_ids
+        if event_ids != expected:
+            raise AnomalyModelUnavailableError(
+                f"Model {path} was trained on different event IDs than the parser assigns."
+            )
+        return cls(name, event_ids, vectors)
+
+
+@lru_cache(maxsize=1)
+def _load_model(path: str) -> AnomalyModel:
+    return LookupRuleModel.load(Path(path))
+
+
+def get_anomaly_model() -> AnomalyModel:
+    """Load the model named by MODEL_PATH once; raise if it isn't there.
+
+    A relative path is read from the repo root, whatever the working directory.
+
+    Loaded on first use, not at startup, so a missing file only affects uploads
+    and not browsing or filtering. A failed load isn't cached, so adding the
+    file fixes the next upload without a restart.
+    """
+    path = Path(os.environ.get("MODEL_PATH", DEFAULT_MODEL_PATH))
+    # A relative path means "from the repository root", whatever directory the server started in.
+    return _load_model(str(path if path.is_absolute() else REPO_ROOT / path))
