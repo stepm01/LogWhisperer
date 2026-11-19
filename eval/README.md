@@ -96,14 +96,39 @@ string match. Counts take the first number that isn't a time, date, block ID,
 component or line citation ("two" counts as 2). Lists compare as sets of the
 same kind of item (levels, components, block IDs or numbers), so order doesn't
 matter but a missing or extra item does. Times accept ISO, "date time" and HDFS
-forms. Yes/no reads a leading yes/no; otherwise each clause reads as no (a
-negation or a zero count) or yes (a positive count), the clauses naming what the
-question asks about decide, and clauses that disagree make the answer
-unreadable. Unreadable answers, including impossible timestamps, count as
-wrong, as does an answer whose status isn't `answered`.
+forms. Yes/no reads a leading yes/no; otherwise the answer is split into
+clauses (at punctuation, "and", "but", ...) and each reads as no (a negation or
+a zero count) or yes (a positive count). The clauses most about the question
+decide: those naming its level first, then those naming more of its block IDs
+and components. Clauses that disagree make the answer unreadable. Unreadable
+answers, including impossible timestamps, count as wrong, as does an answer
+whose status isn't `answered`.
 
 **Cost** comes from token counts. The runner reads
 `usage: {"input_tokens", "output_tokens"}` from each `/api/ask` response (with
 `--direct`, from `generate_answer`'s token counts, query step included) and
 prices it with `PRICES` in `eval/run.py`. Without token counts, cost shows as
 unknown.
+
+## Accuracy report
+
+After a question run (`python -m eval.run`), put the question box's accuracy
+next to the anomaly detector's scores:
+
+```bash
+python -m eval.report
+```
+
+It reads the newest details file in `data/processed/eval/` (or `--run <file>`)
+and the detector's test scores on `hdfs_v1` and `hdfs_v2` from the run tables
+in `docs/results.md`, and then:
+
+- prints them in one table;
+- fills in the "Current models used by the app" table in `docs/results.md`,
+  keeping its "Chosen because" column;
+- writes `eval/results/latest_report.json` for the Accuracy page (format in
+  AGENTS.md).
+
+`--detector deeplog` reports the DeepLog LSTM instead of the lookup rule the
+app uses. The report makes no API calls, so it's free to run. Commit the two
+changed files when the numbers should be shared.

@@ -213,6 +213,80 @@ def test_yes_no_reads_the_clause_about_the_question(
     )
 
 
+# Second review of #91: a negation about something else, joined with "and", must
+# not decide the answer either way.
+@pytest.mark.parametrize(
+    ("question_id", "answer", "read_as", "correct"),
+    [
+        # A wrong answer to q027 (expects no WARN lines) must not get credit.
+        (
+            "q027",
+            "There are 3 WARN lines and no ERROR lines in that range.",
+            True,
+            False,
+        ),
+        # A right "yes" to q030 must not be rejected by "no ERROR lines".
+        (
+            "q030",
+            "blk_-5139134926908153039 appears in 3 WARN lines and no ERROR lines.",
+            True,
+            True,
+        ),
+        # The reverse order: the asked-for level is negated, the other is counted.
+        (
+            "q029",
+            "blk_5049660172471227418 appears in 2 INFO lines and no WARN lines.",
+            False,
+            True,
+        ),
+        (
+            "q028",
+            "dfs.DataBlockScanner emitted 1,200 INFO lines and no WARN lines.",
+            False,
+            True,
+        ),
+        (
+            "q026",
+            "There are 776 INFO lines and no ERROR lines.",
+            False,
+            True,
+        ),
+        # "and" inside a time range doesn't split the clause.
+        (
+            "q027",
+            "There were no WARN lines between 21:00:00 and 21:10:00 on 2008-11-09.",
+            False,
+            True,
+        ),
+        # Two clauses about the asked-for level that disagree stay unreadable.
+        (
+            "q027",
+            "There were no WARN lines in that range and 3 WARN lines right after.",
+            None,
+            False,
+        ),
+        # Among clauses naming the level, the one naming the asked-for block wins.
+        (
+            "q029",
+            (
+                "No WARN line mentions blk_5049660172471227418 and 12 WARN lines"
+                " mention other blocks."
+            ),
+            False,
+            True,
+        ),
+    ],
+)
+def test_yes_no_ignores_a_joined_clause_about_something_else(
+    questions: dict, question_id: str, answer: str, read_as: bool | None, correct: bool
+) -> None:
+    q = questions[question_id]
+    assert is_correct(q["answer_type"], q["expected"], answer, q["question"]) == (
+        correct,
+        read_as,
+    )
+
+
 def test_yes_no_with_mixed_clauses_and_no_question_is_unreadable() -> None:
     assert (
         extract_yes_no("There are no WARN lines; 776 INFO lines were logged.") is None

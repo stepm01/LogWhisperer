@@ -10,6 +10,13 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from opensearchpy import OpenSearchException
 from pydantic import BaseModel
 
+from app.anomaly import (
+    AnomalyModelUnavailableError,
+    BlockResult,
+    get_anomaly_model,
+    index_anomalies,
+    score_blocks,
+)
 from app.models import ParsedLine
 from app.parsing import parse_line
 from app.search import index_lines
@@ -19,21 +26,43 @@ router = APIRouter()
 MAX_FILE_SIZE_BYTES = 200 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".log", ".txt"}
 LineIndexer = Callable[[str, list[ParsedLine]], int]
+BlockScorer = Callable[[list[ParsedLine]], list[BlockResult]]
+AnomalyIndexer = Callable[[str, list[BlockResult]], int]
 
 
 class UploadResponse(BaseModel):
-    """Summary of a successfully uploaded and indexed log file."""
+    """Summary of a successfully uploaded, indexed and scored log file."""
 
     file_id: str
     filename: str
     lines_total: int
     lines_parsed: int
     lines_unparsed: int
+    blocks_total: int
+    blocks_flagged: int
 
 
 def get_line_indexer() -> LineIndexer:
     """Provide log indexing through a dependency that tests can override."""
     return index_lines
+
+
+def get_block_scorer() -> BlockScorer:
+    """Provide block scoring through a dependency that tests can override.
+
+    The model loads when the scorer is called, not when this dependency is
+    built, so a missing model file can't turn a bad upload's 400 into a 500.
+    """
+
+    def scorer(lines: list[ParsedLine]) -> list[BlockResult]:
+        return score_blocks(lines, get_anomaly_model())
+
+    return scorer
+
+
+def get_anomaly_indexer() -> AnomalyIndexer:
+    """Provide anomaly storage through a dependency that tests can override."""
+    return index_anomalies
 
 
 def _parse_upload(file: UploadFile) -> list[ParsedLine]:
@@ -69,8 +98,15 @@ def _parse_upload(file: UploadFile) -> list[ParsedLine]:
 def upload_logs(
     file: Annotated[UploadFile, File()],
     indexer: Annotated[LineIndexer, Depends(get_line_indexer)],
+    scorer: Annotated[BlockScorer, Depends(get_block_scorer)],
+    anomaly_indexer: Annotated[AnomalyIndexer, Depends(get_anomaly_indexer)],
 ) -> UploadResponse:
-    """Parse and index an uploaded .log or .txt file."""
+    """Parse, score and index an uploaded .log or .txt file.
+
+    Blocks are scored before anything is written, so an unavailable model
+    leaves no half-uploaded file. If storing the anomalies fails after the
+    lines were indexed, the lines stay indexed and the upload returns 500.
+    """
     filename = file.filename or ""
     if Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(
@@ -82,7 +118,16 @@ def upload_logs(
     file_id = uuid4().hex
 
     try:
+        blocks = scorer(parsed_lines)
+    except AnomalyModelUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The anomaly model is not available.",
+        ) from exc
+
+    try:
         indexer(file_id, parsed_lines)
+        anomaly_indexer(file_id, blocks)
     except (OpenSearchException, RuntimeError) as exc:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR) from exc
 
@@ -93,4 +138,6 @@ def upload_logs(
         lines_total=len(parsed_lines),
         lines_parsed=lines_parsed,
         lines_unparsed=len(parsed_lines) - lines_parsed,
+        blocks_total=len(blocks),
+        blocks_flagged=sum(block.flagged for block in blocks),
     )

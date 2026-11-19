@@ -10,12 +10,15 @@ out of the text instead of comparing strings:
   components, block IDs or numbers such as PIDs). Order doesn't matter; a
   missing or an extra item makes the answer wrong.
 - ``time``: the first full timestamp, in ISO, "date time" or HDFS form.
-- ``yes_no``: a leading yes/no. Otherwise each clause of the answer reads as no
-  (a negation such as "no", "none", "not", or a count of zero), yes (a positive
-  count) or neither. Clauses that name what the question asks about (its level,
-  block ID or component) decide; if none does, all clauses do. Clauses that
-  disagree make the answer unreadable, so "There are no WARN lines; 776 INFO
-  lines were logged." is a no to a WARN question, not a yes from the 776.
+- ``yes_no``: a leading yes/no. Otherwise the answer is split into clauses (at
+  punctuation, "and", "but", "while", ...), and each reads as no (a negation
+  such as "no", "none", "not", or a count of zero), yes (a positive count) or
+  neither. The clauses most about the question decide: first those naming its
+  level (the thing being counted), then those naming more of its block IDs and
+  components. If none names any, all clauses do. Clauses that disagree make the
+  answer unreadable. So for "Were any WARN lines logged?", "There are no WARN
+  lines; 776 INFO lines were logged." is a no, and "There are 3 WARN lines and
+  no ERROR lines." is a yes, whatever the other clause says.
 
 Anything the rules can't read counts as wrong, and the runner prints the answer
 so a person can check it.
@@ -56,9 +59,11 @@ WORD = re.compile(r"[a-z]+")
 YES_NO_START = re.compile(r"^\W*(yes|no)\b", re.IGNORECASE)
 NEGATION = re.compile(r"\b(no|none|not|never|zero)\b|n't\b", re.IGNORECASE)
 # Clauses end at sentence or list punctuation followed by a space (so "1,061" and
-# "dfs.FSDataset" stay whole) or at a contrasting "but", "while" or "whereas".
+# "dfs.FSDataset" stay whole), at "and", or at a contrasting "but", "while",
+# "whereas" or "although". Citations and times are removed first, so "lines 12
+# and 40" or "between 21:00 and 21:10" don't split a clause.
 CLAUSE_BREAK = re.compile(
-    r"[.;,:]\s+|\s+(?:but|while|whereas|although)\s+", re.IGNORECASE
+    r"[.;,:]\s+|\s+(?:and|but|while|whereas|although)\s+", re.IGNORECASE
 )
 
 
@@ -154,17 +159,35 @@ def _clause_says(clause: str) -> bool | None:
     return None if count is None else count > 0
 
 
-def _subject_terms(question: str) -> set[str]:
-    """What a yes/no question asks about: its levels, block IDs and components."""
-    levels = {
-        "WARN" if level == "WARNING" else level for level in LEVEL.findall(question)
-    }
-    return levels | set(BLOCK_ID.findall(question)) | set(COMPONENT.findall(question))
+def _levels(text: str) -> set[str]:
+    return {"WARN" if level == "WARNING" else level for level in LEVEL.findall(text)}
 
 
-def _mentions(clause: str, terms: set[str]) -> bool:
-    found = _subject_terms(clause)
-    return any(term in found for term in terms)
+def _scope_terms(text: str) -> set[str]:
+    return set(BLOCK_ID.findall(text)) | set(COMPONENT.findall(text))
+
+
+def _clauses(text: str) -> list[str]:
+    """The answer's clauses, after removing citations and times (see CLAUSE_BREAK)."""
+    for pattern in (CITATION, TIMESTAMP, DATE, CLOCK):
+        text = pattern.sub(" ", text)
+    return [clause for clause in CLAUSE_BREAK.split(text) if clause.strip()]
+
+
+def _most_relevant(clauses: list[str], question: str) -> list[str]:
+    """The clauses most about the question, or [] if none names anything it asks.
+
+    A clause naming the question's level (what is counted) beats one that
+    doesn't; then naming more of its block IDs and components wins.
+    """
+    levels, scope = _levels(question), _scope_terms(question)
+    ranked = [
+        ((bool(levels & _levels(c)), len(scope & _scope_terms(c))), c) for c in clauses
+    ]
+    best = max((rank for rank, _ in ranked), default=(False, 0))
+    if best == (False, 0):
+        return []
+    return [clause for rank, clause in ranked if rank == best]
 
 
 def extract_yes_no(text: str, question: str = "") -> bool | None:
@@ -176,10 +199,8 @@ def extract_yes_no(text: str, question: str = "") -> bool | None:
     start = YES_NO_START.match(text)
     if start:
         return start.group(1).lower() == "yes"
-    clauses = [clause for clause in CLAUSE_BREAK.split(text) if clause.strip()]
-    terms = _subject_terms(question)
-    about_subject = [clause for clause in clauses if terms and _mentions(clause, terms)]
-    for group in (about_subject, clauses):
+    clauses = _clauses(text)
+    for group in (_most_relevant(clauses, question), clauses):
         verdicts = {_clause_says(clause) for clause in group} - {None}
         if len(verdicts) == 1:
             return verdicts.pop()
