@@ -19,10 +19,10 @@ Sprint dates remain unset. Estimates are planning allowances, not time spent.
 
 | Person | GitHub | Sprint 3 work, in order |
 |---|---|---|
-| Austin (Scrum Master) | @austinlien | #63 anomaly API and #68 answer handoff → #99 timeline → #100 range selection; #116 planning and #123 Scrum ongoing |
-| Gantamir | @Gantaaa | #62 scoring fixes → #69 ask API → #115 LLM settings → #113 real anomaly UI → #98 anomaly timestamps → #114 evaluation/scripts CI |
-| Stanley | @stanleys12 | #61 training handoff → #65 anomaly tests → #70 first evaluation; #87 backend block filtering → #104 combined report |
-| Andre | @Andre-831 | #71 ask UI and #72 ask tests; #87 frontend block filtering → #101 timeline tests and speed check |
+| Austin (Scrum Master) | @austinlien | #63 and #68 merged → #125 frontend tests (2 h) → #99 timeline → #100 range selection; #116 planning and #123 Scrum ongoing |
+| Gantamir | @Gantaaa | #62 scoring approved, awaiting merge → #69 ask API → #115 LLM settings → #113 real anomaly UI → #98 anomaly timestamps → #114 evaluation/scripts CI |
+| Stanley | @stanleys12 | #61 and #87 merged → #65 anomaly tests → #70 first evaluation → #104 combined report |
+| Andre | @Andre-831 | #87 merged; #71 ask UI and #72 ask tests → #101 timeline tests and speed check; dependent frontend work needs #125 |
 | Stepan (Product Owner) | @stepm01 | Coordinate PR #91 scoring fixes → #97 histogram API → #102 verified questions 31–65; clarify #103 |
 
 **Issue names** follow one pattern: `Sprint N · Type – Title`.
@@ -279,7 +279,7 @@ Each person owns **at least two** tasks per sprint that follow the [course sprin
 - For a course task, the task file comes first: write it, commit it alone on `task/<task-id>`, push the `<task-id>-base` tag, and only then write code. Never amend, rebase or force-push that commit, and never move or delete tags without the human's OK.
 - Stay inside the issue's scope and the owner's folders. Don't refactor or "improve" unrelated code.
 - Follow the contracts above exactly: names, fields, status codes, error messages. If something is missing or ambiguous, ask; don't invent a new contract.
-- Write tests alongside the code. Run `pytest` and `ruff check .` (backend) or `npm run lint && npm run build` (frontend) before saying you're done.
+- Write tests alongside the code. Run `pytest` and `ruff check .` (backend) or `npm run lint && npm run build` (frontend) before saying you're done. After #125 merges, frontend changes also run `npm test`; merge that prerequisite before starting dependent frontend course tasks.
 - Prefer simple, readable code with type hints. No new dependencies without saying why.
 - Never push to `main` directly, never force-push shared branches, never commit secrets or data.
 - When finished, summarize: what changed, how it was tested, anything left for a follow-up issue.

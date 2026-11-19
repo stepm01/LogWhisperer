@@ -58,11 +58,15 @@ Before writing code:
    get owner agreement before freezing shared mocks or implementing new contracts.
 
 While working:
-- One issue per branch from current main: feature/<issue-number>-<short-name>.
+- One issue per branch from current main. Course tasks follow AGENTS.md's course
+  workflow: task/<task-id>, commit the approved task file alone, then push its
+  immutable base tag before implementation or tests. Other work uses
+  feature/<issue-number>-<short-name>. Never retrofit a task file into an old PR.
 - Keep work in the assigned areas and coordinate shared files with their owners.
 - Use dependency injection and fakes so tests need no OpenSearch, model or API key.
 - Run pytest and ruff check . from backend/ for backend changes; npm run lint and
-  npm run build from frontend/ for frontend changes. Run the relevant training,
+  npm run build from frontend/ for frontend changes, plus npm test after #125
+  merges. Merge #125 before dependent frontend course tasks. Run the relevant training,
   evaluation and script checks documented in the kickoff when those areas change.
 - Keep secrets, .env files, datasets, caches and model artifacts out of Git.
 - Preserve the agreed exact-zero count behavior in #68: answered with zero,
@@ -80,12 +84,17 @@ Paste the shared prompt, then:
 
 ```text
 I'm Austin (@austinlien), Scrum Master for Sprint 3.
-My implementation handoffs are #63 / PR #121 and #68 / PR #118. My new work is
-#99 timeline chart, then #100 drag-to-filter. #116 and #123 are ongoing coordination.
+My #63 / PR #121 and #68 / PR #118 handoffs are merged. My new work is #125
+frontend test runner (2 h), then #99 timeline chart and #100 drag-to-filter.
+#116 and #123 are ongoing coordination. #99 / US-5-T-3 is a Sprint 3 submission.
 
 Context:
-- Check the current PRs first: #121 publishes the anomaly endpoint and #118 is
-  ready for review with Stepan requested. Complete their review/merge handoffs.
+- #125 is accepted Sprint 3 infrastructure assigned to me, not a graded course
+  task. Use feature/125-frontend-tests and a separate PR without US task tags.
+  Draft PR #134 contains the runner; coordinate package/configuration changes
+  with Andre's draft PR #130.
+  Merge the runner before #99 implementation; #99 then gets its own spec-first
+  task branch and immutable tags. Keep its draft outside Git until ready.
 - #99 depends on the histogram shape from Stepan's #97 and Gantamir's #98.
   After those owners agree it, use an exact fixture while the endpoints are built.
 - Show total, WARN and ERROR series and labelled anomaly markers. Follow #99's
@@ -107,8 +116,8 @@ I'm Gantamir (@Gantaaa). My Sprint 3 order is #62 / PR #117 fixes, #69 ask endpo
 #115 LLM settings, #113 real anomaly UI, #98 anomaly timestamps, and #114 eval/scripts CI.
 
 Context:
-- #117's remaining findings concern the default model path and complete model
-  bootstrap instructions. Keep existing scoring/storage work and add regressions.
+- #117's model path and bootstrap fixes have Austin's approval; review/merge is
+  still required. Check its current state before repeating fixes.
 - #69 adapts #68's AnswerResult; agree the HTTP fields, errors and token usage
   with Austin, Andre and Stanley before freezing the shared mock.
 - #115 passes the LLM settings through Compose from untracked .env values.
@@ -120,6 +129,7 @@ Context:
   and Austin; a fake anomaly reader allows independent work before #62 merges.
 - #114 adds the existing eval/tests and scripts/tests suites to CI without live
   services, datasets or credentials. Reuse the repository's existing CI conventions.
+- #125 adds frontend test infrastructure separately under Austin; #114 remains mine.
 - Coordinate shared upload code, router registration and frontend client types.
 ```
 
@@ -133,8 +143,8 @@ handoff, #65 anomaly tests and #70's first evaluation, then #104's combined repo
 when dependencies and capacity allow. My #87 backend work is already in PR #119.
 
 Context:
-- Check #96 and #119 before starting: #96 includes both split results and has
-  Austin's approval; its old merge conflict is resolved. Complete the merge handoff.
+- #96 and #119 are merged. Reuse both split results and the backend block filter;
+  do not repeat those implementations.
 - #65 uses fake scoring/retrieval and checks the stored flagged verdict, grouping,
   storage, stable ordering, pagination and Story #3's backend acceptance criteria.
   Finish live integration after #62 and #63 are merged.
@@ -157,9 +167,10 @@ I'm Andre (@Andre-831). My Sprint 3 work is #71 ask UI and #72 ask tests, the
 #87 frontend / PR #120 handoff, and #101 timeline tests and speed checks.
 
 Context:
-- #120 is approved as of the kickoff snapshot. Check whether it has merged before
-  changing its shared frontend files. Integrate it with merged backend PR #119;
-  #87 closes only after both portions are merged and checked together.
+- #120 and #119 are merged and #87 is closed as completed. Reuse their filters.
+- Austin owns #125, the Sprint 3 runner prerequisite. Draft PR #130 does not
+  replace it; merge #125 before dependent frontend course implementation/tests.
+  Coordinate shared package/config changes and follow the spec-first workflow.
 - #71 and #72 use the agreed #69 response. Build against an exact typed mock
   and fake LLM/search dependencies while Gantamir implements the HTTP adapter.
 - Cover answered, no_match and unsupported states, real line citations and
@@ -181,8 +192,9 @@ scoring fixes, #97 histogram backend, and #102 verified questions 31-65. I also
 clarify #103; it remains pending and unassigned until scope/capacity is confirmed.
 
 Context:
-- PR #91 still needs its yes/no scoring and malformed-time fixes. Coordinate with
-  Stanley, keep the existing runner and add regression coverage for both findings.
+- PR #91's malformed-time fixes passed re-review. Changes are still requested
+  for yes/no scoring when a clause mixes positive and negated log-level counts.
+  Coordinate with Stanley and preserve the existing runner/regression coverage.
 - #97 reuses log query/time-filter behavior and exposes the histogram through
   injected retrieval. Agree bucket/range limits and the #98 flagged-count behavior
   with Gantamir, Austin and Andre before freezing the frontend fixture.
@@ -192,8 +204,8 @@ Context:
 - Clarify suitable unsupported/no-match examples in #103 while preserving #68's
   agreed answered-zero behavior. Additional question work needs an owner/capacity
   decision before implementation.
-- My review is requested on #118. Check the latest PR state and its validation;
-  the research/model follow-up is also an available review handoff from #116.
+- #118 is merged; reuse its answer contract. PR #127 still needs the requested
+  incomplete-result and level-count fixes plus merge-conflict resolution.
 - Keep scope and acceptance decisions in #116 and the owning issues, then update
   agreed contracts in AGENTS.md in their implementation PRs.
 ```
@@ -202,10 +214,10 @@ Context:
 
 | Person | First work | Next work | Review handoff from #116 |
 |---|---|---|---|
-| Austin | Complete #63 / PR #121 and #68 / PR #118 reviews | #99 timeline, then #100 range selection; #116 and Scrum ongoing | Stanley reviews timeline UI; Stepan's review is requested on #118 |
-| Gantamir | Fix #62 / PR #117; implement #69; prepare #115 before live questions | #113 real anomaly UI, #98 timestamps and flagged buckets, #114 evaluation/scripts CI | Andre reviews frontend and ask integration |
-| Stanley | Complete #61 / PR #96 handoff; #65 anomaly tests; #70 first evaluation | #87 backend is merged in PR #119; #104 combined report follows capacity and format agreement | Austin reviews search work; Stepan can review model work |
-| Andre | #71 ask UI and #72 ask tests against the agreed ask contract | Complete #87 frontend / PR #120 handoff; #101 timeline tests and speed check | Coordinate frontend changes with Stanley and other current editors |
+| Austin | #125 frontend test runner, assigned and in progress; #63/#68 merged | Merge #125 before #99 timeline (Sprint 3), then #100 range selection; #116 and Scrum ongoing | Stanley reviews timeline UI; teammate review required for #125 |
+| Gantamir | #62 / PR #117 approved, awaiting merge; #69 / PR #133; #115 before live questions | #113 real anomaly UI, #98 timestamps and flagged buckets, #114 evaluation/scripts CI | Andre reviews frontend and ask integration |
+| Stanley | #61 merged; #65 anomaly tests; #70 / PR #131 | #87 merged; #104 / PR #132 follows dependencies and format agreement | Austin reviews search work; Stepan can review model work |
+| Andre | #71 / draft PR #130; #72 ask tests against the agreed ask contract; runner #125 must merge first | #87 merged; #101 timeline tests and speed check | Coordinate frontend changes with Stanley and other current editors |
 | Stepan | Coordinate PR #91 scorer fixes | #97 histogram API; #102 verified questions 31–65; clarify #103 | Gantamir reviews the histogram contract |
 
 Reviewers above are proposed handoffs, not evidence that a person has accepted
@@ -219,18 +231,28 @@ as available on `main`.
 
 | Work | Status | What still enables the next task |
 |---|---|---|
-| #61 / PR #96, DeepLog training | Approved; both HDFS splits and results included; not yet merged | Merge after normal checks. This does not select the app's scoring model |
+| #61 / PR #96, DeepLog training | Merged with both HDFS split results | This does not select the app's scoring model |
 | #87 backend / PR #119 | Merged | Repeated `block_id` filtering is available on `main` |
-| #87 frontend / PR #120 | Approved; not yet merged | Merge and check together with #119 before closing #87 |
-| #62 / PR #117, upload scoring | Changes requested | Resolve default model path and document complete model bootstrap |
-| #63 / PR #121, anomaly retrieval | Published as a draft; 356 backend tests and Ruff pass locally; not yet on `main` | Complete review and merge independently of scoring; live scored data needs #62 |
-| #68 / PR #118, answer generation | Ready for review; Stepan's review requested; passing CI | Teammate approval and merge before #69 integrates it |
-| #70 / PR #91, evaluation runner | Changes requested | Fix yes/no scoring and malformed timestamp handling; first live accuracy run also needs #69 and #115 |
+| #87 frontend / PR #120 | Merged; #87 closed as completed | Reuse alongside #119 |
+| #62 / PR #117, upload scoring | Austin approved the path/bootstrap fixes | Teammate merge remains before live upload scoring |
+| #63 / PR #121, anomaly retrieval | Merged | Live scored data still needs #62 |
+| #68 / PR #118, answer generation | Merged | #69 / PR #133 integrates the HTTP adapter; still open |
+| #70 / PR #91, evaluation runner | Changes still requested after re-review; malformed timestamps fixed | Fix mixed positive/negated count scoring; PR #131 is also open, not reviewed by this snapshot |
 | #114 and #115, CI and LLM configuration | Assigned to Gantamir; open | CI must include evaluation/scripts tests; Compose must pass the LLM settings for live questions |
+| #97 / PR #127, histogram | Changes requested; merge conflict | Fix incomplete-result handling and level-count truncation; agree #98 rollout |
+| #125 / draft PR #134, frontend runner | Accepted into Sprint 3; Austin assigned; 2 component tests, lint and build pass locally | Teammate review and merge before #99 and other dependent frontend course tasks |
+| #122, Sprint 3 documentation | Ready for review, open | Teammate review and merge publish this guide on `main` |
+| #71 / PR #130; #104 / PR #132 | Draft ask UI and open report implementation respectively | New PRs are not reviewed by this snapshot; runner and agreed contracts remain prerequisites |
 
-The old PR #96 merge conflict and missing hdfs_v2 follow-up are resolved. Avoid
-repeating that work. PRs #91 and #117 have no fix commits since the existing
-change requests as of this snapshot.
+This refreshed observation supersedes the earlier kickoff status. PR #117 was
+approved after fixes; PR #91 still has a scoring finding. New PRs are listed for
+orientation, without claiming approval or contract agreement.
+
+#125 adds 2 ideal hours to the accepted allocation: new-work estimates rise from
+31 h to 33 h. The original 61–68 h overall baseline becomes 63–70 h before
+re-estimating delivered handoffs. These are planning estimates, not measured or
+current remaining hours. No other assignment changes. Burnup scope is now 21
+implementation issues, with #61/#63/#68/#87 closed as completed at this check.
 
 ## Contracts to agree before dependent implementation
 
@@ -283,7 +305,7 @@ Resolve these details together before freezing the mock:
 - How dragging maps a bucket's end to the existing inclusive `start`/`end`
   filters without including the following bucket.
 
-After agreement, Austin can implement #99 against that exact fixture while
+After agreement and #125's merge, Austin can implement #99 against that exact fixture while
 Stepan builds #97 and Gantamir uses a fake anomaly reader for #98. Andre can
 prepare #101 assertions against the agreed counts and intervals.
 
@@ -354,7 +376,8 @@ finishing only the assigned subset.
 ## Validation and handoff
 
 Backend changes run `pytest` and `ruff check .` from `backend/`. Frontend changes
-run `npm run lint` and `npm run build` from `frontend/`. Training changes run
+run `npm run lint` and `npm run build` from `frontend/`, plus `npm test` after
+#125 merges. The runner must merge before dependent frontend course work. Training changes run
 `pytest training/tests` and `ruff check --config backend/pyproject.toml training`
 from the repository root using the training environment. Until #114 merges,
 run the evaluation and script suites explicitly as well:

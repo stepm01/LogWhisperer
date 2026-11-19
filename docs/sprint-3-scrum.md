@@ -46,11 +46,13 @@ Burnup observation: <date, committed implementation issues, completed issues>
 ## Burnup definition
 
 The initial unit is **completed implementation issues**, not story points or
-hours. There are 20 unique committed implementation issues in #116:
+hours. The original allocation had 20 unique implementation issues. Austin's
+accepted #125 prerequisite adds one, making the current scope 21 in #116:
 
 ```text
 #61 #62 #63 #65 #68 #69 #70 #71 #72 #87
 #97 #98 #99 #100 #101 #102 #104 #113 #114 #115
+#125
 ```
 
 Count #87 once even though two people and two PRs contribute to it. Exclude
@@ -62,6 +64,10 @@ On November 18, 2026, GitHub showed all 20 issues open: the initial CSV records
 sprint's start date and does not imply no work has been done. Approved PRs,
 partial implementations and draft PRs are still incomplete issues.
 
+A later check on the same date records the accepted #125 scope addition and
+4 completed issues: #61, #63, #68 and #87, all closed as completed after their
+PRs merged. Preserve the initial observation; neither row invents sprint dates.
+
 After each stand-up, count the same explicit scope list. Count an issue as
 completed only when it is closed as completed and the required work/review is
 done; closing an issue as cancelled or not planned changes scope instead.
@@ -69,7 +75,7 @@ If a completed issue is reopened, correct the completed count and explain why.
 
 Import the CSV into the team's sheet/chart tool. Plot `date` horizontally and
 `scope_items` and `completed_items` as separate cumulative lines vertically.
-The first row supplies one real observation; add observations after meetings
+The rows supply observed snapshots; add observations after meetings or verified checks
 instead of constructing past progress. Record every accepted scope change in
 `notes` with its #116 decision link. Leave dates between observations unfilled
 unless they were actually checked.
