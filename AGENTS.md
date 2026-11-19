@@ -36,6 +36,7 @@ backend/
     models.py          # ParsedLine, LogLine (schemas below)   (#20, Andre)
     api/upload.py      # POST /api/logs/upload                 (#25, Andre)
     api/logs.py        # GET  /api/logs                        (#28, #32, Austin)
+    api/ask.py         # POST /api/ask                         (#69, Gantamir)
     parsing/           # HDFS fields (#24, Andre), event matching (#59, Austin)
     search/            # OpenSearch client, mapping, indexing, query builder (#27, #32, Austin)
     ask/               # questions: LLM query agent, guardrails, file context (#67, Stepan)
@@ -149,7 +150,7 @@ re-upload a file to assign event IDs to its lines.
     - An exact count of zero returns `"answered"` with `"There are 0 matching log lines."`, no citations and no answer-model call. This is a confirmed count, not insufficient evidence.
     - Other empty results, a missing index, or unusable/refused model output return `"no_match"` and `"I don't know."`. Unsupported queries preserve the query agent's explanation and do no I/O.
     - Empty questions raise `ValueError("Question is empty.")`; answer API failures raise `LLMUnavailableError`. Unsafe queries, search failures and incomplete search results propagate rather than becoming guessed answers. A supplied search client belongs to the caller; otherwise the function creates and closes one.
-- The upload endpoint gets `index_lines` through a FastAPI dependency so tests can swap in a fake; the ask endpoint gets its LLM client from `get_llm_client` the same way. **Tests in CI must not need a running OpenSearch or an API key.**
+- The upload endpoint gets `index_lines` through a FastAPI dependency so tests can swap in a fake; the ask endpoint gets its LLM client from `get_llm_client`, its file context reader from `get_context_reader` and its search client from `get_answer_search_client` the same way. **Tests in CI must not need a running OpenSearch or an API key.**
 
 ### HTTP API
 
@@ -224,6 +225,24 @@ missing `anomalies` index return `total: 0`, `items: []` and `model: ""`.
 Invalid/missing parameters use FastAPI's default 422 validation response; search
 failures and incomplete results use `500 {"detail": "Internal Server Error"}`.
 Retrieval is injected through `get_anomaly_reader` for offline tests.
+
+**`POST /api/ask`** (#69): JSON body `{"file_id": "3f2a9c...", "question": "How many ERROR lines are there?"}`
+
+```json
+200 { "status": "answered", "answer": "There are 2 ERROR lines (lines 3, 8).",
+      "query": { "query": { "bool": { "...": "the guarded query that ran" } } },
+      "lines": [ { "file_id": "3f2a9c...", "line_no": 3, "...": "same shape as GET /api/logs items" } ],
+      "model": "claude-haiku-5-5",
+      "usage": { "input_tokens": 1520, "output_tokens": 210 },
+      "took_ms": 2310 }
+```
+
+- `status` is `"answered"`, `"no_match"` (answer `"I don't know."`) or `"unsupported"` (answer is the reason; `query` is `null`). `lines` holds at most 20 evidence lines. `usage` adds up the query step and the answer step. `took_ms` is the server's time in whole milliseconds.
+- A `file_id` with no indexed lines returns `200` `no_match` with `"I don't know."`, no `query`, no `lines` and zero usage; the language model is not called.
+- `400 {"detail": "Question is empty."}` for an empty or whitespace-only question
+- `422` (FastAPI's default) when `file_id` or `question` is missing
+- `502 {"detail": "The language model is unavailable."}` when either step can't reach the model
+- `500 {"detail": "Internal Server Error"}` for an unsafe query, a search failure or an incomplete search result; no guessed answer is returned
 
 **Frontend tip:** until the backend endpoints are merged, mock these exact responses so the frontend and backend meet in the middle.
 
