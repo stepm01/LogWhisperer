@@ -6,17 +6,24 @@ Read this whole file before writing code. It is the source of truth for structur
 
 LogWhisperer is a web app that reads system logs, spots what went wrong, and answers questions about it in plain English. Users upload a log file, browse and filter it, see unusual activity flagged by a model we train, and ask questions that an LLM turns into OpenSearch queries, with the supporting log lines shown. It is a CSE 115A (UC Santa Cruz) team project run with Scrum: four two-week sprints, one release.
 
-## Where we are now: Sprint 1
+## Where we are now: Sprint 3
 
-**Sprint goal:** upload, browse and filter real logs; set up the project.
+**Sprint goal:** finish anomaly detection and question answering (Stories #3 and
+#4), then show errors and anomalies over time (Story #5). Selected evaluation
+work from Story #6 is assigned; the remaining scope needs a capacity decision.
 
-| Person | GitHub | Sprint 1 issues, in order |
+The team allocation is recorded in [planning issue #116](https://github.com/stepm01/LogWhisperer/issues/116).
+Read [the Sprint 3 kickoff guide](docs/sprint-3-kickoff.md) for dependencies,
+review handoffs, current integration status and contract decisions still pending.
+Sprint dates remain unset. Estimates are planning allowances, not time spent.
+
+| Person | GitHub | Sprint 3 work, in order |
 |---|---|---|
-| Stepan (Product Owner) | @stepm01 | #13 working agreements → #17 baseline model spike → #16 LLM query spike |
-| Gantamir (Scrum Master) | @Gantaaa | #23 data script → #22 Docker Compose → #12 CI → #31 load-time check → #36 Scrum board (ongoing) |
-| Andre | @Andre-831 | #20 backend skeleton → #15 Drain spike → #24 parser → #25 upload endpoint → #26 tests |
-| Austin | @austinlien | #14 OpenSearch spike → #27 bulk indexing → #28 paginated endpoint → #32 filters → #33 filter tests |
-| Stanley | @stanleys12 | #21 frontend skeleton → #29 upload page → #30 log table → #34 filter bar → #35 count + empty state |
+| Austin (Scrum Master) | @austinlien | #63 and #68 merged → #125 frontend tests (2 h) → #99 timeline → #100 range selection; #116 planning and #123 Scrum ongoing |
+| Gantamir | @Gantaaa | #62 scoring merged → #69 ask API → #115 LLM settings → #113 real anomaly UI → #98 anomaly timestamps → #114 evaluation/scripts CI |
+| Stanley | @stanleys12 | #61, #87 and #104 merged; #65 anomaly tests → #70 first evaluation |
+| Andre | @Andre-831 | #87 merged; #71 ask UI and #72 ask tests → #101 timeline tests and speed check; dependent frontend work needs #125 |
+| Stepan (Product Owner) | @stepm01 | Coordinate PR #91 scoring fixes → #97 histogram API → #102 verified questions 31–65; clarify #103 |
 
 **Issue names** follow one pattern: `Sprint N · Type – Title`.
 
@@ -25,7 +32,12 @@ LogWhisperer is a web app that reads system logs, spots what went wrong, and ans
 - **Setup N** / **Setup N.M**: project infrastructure (Setup 1.2 is part of Setup 1)
 - **Spike N**: time-boxed research
 
-User stories this sprint: **#1** (upload and browse) and **#2** (filter). Later sprints are in the backlog (issues labeled `sprint-2` to `sprint-4`); don't build them yet.
+Work only on the confirmed allocation above. **#103** stays pending and unassigned
+until the Product Owner clarifies its answer-status examples and capacity is
+confirmed. **#105–#112** remain outside the committed allocation, including the
+accuracy page, final accuracy run, summaries and model switching. Keep parent
+stories open until their acceptance criteria pass. Sprint 1 and Sprint 2 kickoff
+guides are historical; use this guide and #116 for current assignments.
 
 ## Repository layout
 
@@ -54,7 +66,10 @@ models/                # git-ignored: model files such as the anomaly model (see
 docker-compose.yml     # (#22, Gantamir)
 ```
 
-**Own your folders.** Change files outside the areas your issues cover only after agreeing with their owner.
+**Own your folders.** Sprint 3 includes the agreed rotations listed above and in
+#116. Change files outside the areas your issues cover only after agreeing with
+their owner. Coordinate shared edits to `frontend/src/api.ts`, `LogsPage`, router
+registration and `docs/results.md` before implementation.
 
 ## Tech and versions
 
@@ -308,7 +323,7 @@ Written by `python -m eval.report` (US-6-T-3) and served by the Accuracy page (U
 3. **At least one teammate reviews** before merging. CI must pass. Merge with a **merge commit**, not squash or rebase.
 4. **Never commit** secrets, `.env`, datasets, or model files (`.gitignore` covers the common cases).
 5. **Spikes** produce `spikes/<issue>-<name>/FINDINGS.md`: what you tried, what worked, what you recommend. Keep it short.
-6. **Move your card on the Scrum board**: Sprint 1 → In Progress (when you start) → In Review (when your PR is open). It moves to Done on its own when the PR merges and closes the issue. Mention blockers at stand-up.
+6. **Move your card on the Scrum board**: Sprint 3 → In progress (when you start) → In review (when your PR is ready for teammate review). It moves to Done when the PR merges and closes the issue. Keep draft work In progress and mention blockers at stand-up.
 
 ### Course tasks (graded every sprint)
 
@@ -338,14 +353,17 @@ Each person owns **at least two** tasks per sprint that follow the [course sprin
 - For a course task, the task file comes first: write it, commit it alone on `task/<task-id>`, push the `<task-id>-base` tag, and only then write code. Never amend, rebase or force-push that commit, and never move or delete tags without the human's OK.
 - Stay inside the issue's scope and the owner's folders. Don't refactor or "improve" unrelated code.
 - Follow the contracts above exactly: names, fields, status codes, error messages. If something is missing or ambiguous, ask; don't invent a new contract.
-- Write tests alongside the code. Run `pytest` and `ruff check .` (backend) or `npm run lint && npm run build` (frontend) before saying you're done.
+- Write tests alongside the code. Run `pytest` and `ruff check .` (backend) or `npm run lint && npm run build` (frontend) before saying you're done. After #125 merges, frontend changes also run `npm test`; merge that prerequisite before starting dependent frontend course tasks.
 - Prefer simple, readable code with type hints. No new dependencies without saying why.
 - Never push to `main` directly, never force-push shared branches, never commit secrets or data.
 - When finished, summarize: what changed, how it was tested, anything left for a follow-up issue.
 
 ## Useful links
 
-- Backlog and tasks: GitHub issues (`sprint-1` label for this sprint)
+- Backlog and tasks: GitHub issues (`sprint-3` label and Sprint 3 milestone for committed work; #116 records deferred scope)
+- Current kickoff and handoffs: [docs/sprint-3-kickoff.md](docs/sprint-3-kickoff.md)
+- Sprint 3 stand-ups and burnup: [docs/sprint-3-scrum.md](docs/sprint-3-scrum.md)
+- Earlier-sprint materials audit: [docs/sprint-3-preparation.md](docs/sprint-3-preparation.md)
 - Training workflow: `training/README.md`
 - Results: `docs/results.md`
 - Why we chose each tool and approach: `docs/decisions.md` (read before proposing a different tool)
