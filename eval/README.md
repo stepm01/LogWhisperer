@@ -1,11 +1,15 @@
 # Question-answering evaluation set
 
-`questions_v1.jsonl` is the fixed 30-question quality bar for Story 4. Every
-record has exactly these fields:
+`questions_v1.jsonl` is the fixed 30-question quality bar for Story 4.
+`questions_v2.jsonl` grows it toward the 100 questions Story 6 asks for: the 30
+v1 records unchanged (so old scores stay comparable), then q031–q065 (Task 6.1:
+counts, lists, times and yes/no per level, component and block, including time
+ranges that cross midnight). Task 6.2 appends q066–q100. Every record has
+exactly these fields:
 
 | Field | Meaning |
 |---|---|
-| `id` | Stable ID, `q001` through `q030` |
+| `id` | Stable ID: `q001`–`q030` in v1, continuing in v2 |
 | `question` | Natural-language question sent to the ask API |
 | `expected` | Exact independently verified answer |
 | `answer_type` | `count`, `list`, `time`, or `yes_no` |
@@ -41,7 +45,12 @@ The verifier scans the sample directly. It does not use an LLM or OpenSearch.
 ```bash
 python3 -m eval.verify
 python3 -m eval.verify --id q016
+python3 -m eval.verify --questions eval/questions_v2.jsonl
+python3 -m eval.verify --questions eval/questions_v2.jsonl --id q033
 ```
+
+Each question has its own verifier in `VERIFIERS` (`eval/verify.py`); a new
+question needs one before its answer is recorded.
 
 Run the evaluation-data tests from the repository root:
 
@@ -51,7 +60,7 @@ backend/.venv/bin/ruff check eval
 ```
 
 The five exact example questions embedded in the #67 query-agent prompt are
-intentionally excluded from this set.
+intentionally excluded from both sets.
 
 ## Accuracy report
 
