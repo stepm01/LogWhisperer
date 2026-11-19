@@ -25,6 +25,7 @@ RESULTS_MD = """\
 |---|---|---|---|---|
 | Anomaly detection | — | — | — | Catches the most anomalies (#62) |
 | Question answering | — | — | — | — |
+| Root-cause summaries | — | — | — | Not scored yet |
 
 ## Anomaly detection runs
 
