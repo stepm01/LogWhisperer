@@ -2,12 +2,13 @@
 
 from collections.abc import Sequence
 
-from opensearchpy import RequestError, helpers
+from opensearchpy import OpenSearch, RequestError, helpers
 
 from app.anomaly.scoring import BlockResult
 from app.search.client import get_client
 
 INDEX_NAME = "anomalies"
+TIME_FIELDS = ("first_timestamp", "last_timestamp")
 INDEX_BODY = {
     "mappings": {
         "properties": {
@@ -19,9 +20,52 @@ INDEX_BODY = {
             "last_line": {"type": "integer"},
             "line_count": {"type": "integer"},
             "model": {"type": "keyword"},
+            "first_timestamp": {"type": "date"},
+            "last_timestamp": {"type": "date"},
         }
     }
 }
+
+
+def _ensure_index(client: OpenSearch) -> None:
+    """Create the index, or add the time fields to one made before they existed."""
+    if not client.indices.exists(index=INDEX_NAME):
+        try:
+            client.indices.create(index=INDEX_NAME, body=INDEX_BODY)
+            return
+        except RequestError as exc:
+            if exc.error != "resource_already_exists_exception":
+                raise
+
+    # Set the type before bulk indexing: dynamic mapping could guess a string.
+    response = client.indices.put_mapping(
+        index=INDEX_NAME,
+        body={
+            "properties": {
+                name: INDEX_BODY["mappings"]["properties"][name] for name in TIME_FIELDS
+            }
+        },
+    )
+    if not response["acknowledged"]:
+        raise RuntimeError("Failed to update the anomalies time mapping.")
+
+
+def _document(file_id: str, block: BlockResult) -> dict[str, object]:
+    document: dict[str, object] = {
+        "file_id": file_id,
+        "block_id": block.block_id,
+        "score": block.score,
+        "flagged": block.flagged,
+        "first_line": block.first_line,
+        "last_line": block.last_line,
+        "line_count": block.line_count,
+        "model": block.model,
+    }
+    for name in TIME_FIELDS:
+        value = getattr(block, name)
+        if value is not None:
+            document[name] = value.isoformat()
+    return document
 
 
 def index_anomalies(file_id: str, blocks: Sequence[BlockResult]) -> int:
@@ -37,12 +81,7 @@ def index_anomalies(file_id: str, blocks: Sequence[BlockResult]) -> int:
 
     client = get_client()
     try:
-        if not client.indices.exists(index=INDEX_NAME):
-            try:
-                client.indices.create(index=INDEX_NAME, body=INDEX_BODY)
-            except RequestError as exc:
-                if exc.error != "resource_already_exists_exception":
-                    raise
+        _ensure_index(client)
 
         indexed, failed = helpers.bulk(
             client,
@@ -50,16 +89,7 @@ def index_anomalies(file_id: str, blocks: Sequence[BlockResult]) -> int:
                 {
                     "_index": INDEX_NAME,
                     "_id": f"{file_id}:{block.block_id}",
-                    "_source": {
-                        "file_id": file_id,
-                        "block_id": block.block_id,
-                        "score": block.score,
-                        "flagged": block.flagged,
-                        "first_line": block.first_line,
-                        "last_line": block.last_line,
-                        "line_count": block.line_count,
-                        "model": block.model,
-                    },
+                    "_source": _document(file_id, block),
                 }
                 for block in blocks
             ),

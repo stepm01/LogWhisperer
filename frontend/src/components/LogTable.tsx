@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type Ref } from 'react'
 import type { LogLine } from '../api'
 import { flaggedScore, formatScore } from '../anomalies'
 
@@ -21,6 +21,8 @@ interface LogTableProps {
   flagged?: Map<string, number>
   /** A block chosen in the anomaly panel; its lines are outlined and scrolled to. */
   selectedBlock?: string | null
+  /** An evidence line chosen in the ask panel; it is marked, scrolled to and focused. */
+  focusedLine?: number | null
 }
 
 /** Marks a line in a flagged block with an icon and a label, not color alone. */
@@ -40,8 +42,9 @@ function FlagTag({ score }: { score: number }) {
  * One page of log lines. Lines that didn't parse span the row as raw text.
  * Lines in flagged blocks are marked, and the selected block's lines outlined.
  */
-function LogTable({ items, flagged = NO_FLAGS, selectedBlock = null }: LogTableProps) {
+function LogTable({ items, flagged = NO_FLAGS, selectedBlock = null, focusedLine = null }: LogTableProps) {
   const firstSelected = useRef<HTMLTableRowElement>(null)
+  const focusedRow = useRef<HTMLTableRowElement>(null)
   const firstSelectedLine = selectedBlock
     ? items.find((line) => line.block_ids.includes(selectedBlock))?.line_no
     : undefined
@@ -50,6 +53,14 @@ function LogTable({ items, flagged = NO_FLAGS, selectedBlock = null }: LogTableP
   useEffect(() => {
     firstSelected.current?.scrollIntoView({ block: 'center' })
   }, [selectedBlock, firstSelectedLine])
+
+  // Evidence navigation loads the right unfiltered page first, then focuses its row.
+  useEffect(() => {
+    const row = focusedRow.current
+    if (!row) return
+    row.scrollIntoView({ block: 'center' })
+    row.focus({ preventScroll: true })
+  }, [focusedLine, items])
 
   return (
     <table className="log-table">
@@ -72,15 +83,21 @@ function LogTable({ items, flagged = NO_FLAGS, selectedBlock = null }: LogTableP
       </thead>
       <tbody>
         {items.map((line) => {
-          if (!line.parsed) return <RawRow key={line.line_no} line={line} />
+          const focused = line.line_no === focusedLine
+          const rowRef = focused ? focusedRow : undefined
+          if (!line.parsed)
+            return <RawRow key={line.line_no} line={line} focused={focused} rowRef={rowRef} />
           const score = flaggedScore(line.block_ids, flagged)
           const selected = selectedBlock !== null && line.block_ids.includes(selectedBlock)
-          const classes = [score !== null && 'row-flagged', selected && 'row-selected'].filter(Boolean).join(' ')
+          const classes = [score !== null && 'row-flagged', selected && 'row-selected', focused && 'row-focused']
+            .filter(Boolean)
+            .join(' ')
           return (
             <tr
               key={line.line_no}
-              ref={line.line_no === firstSelectedLine ? firstSelected : undefined}
+              ref={focused ? focusedRow : line.line_no === firstSelectedLine ? firstSelected : undefined}
               className={classes || undefined}
+              tabIndex={focused ? -1 : undefined}
             >
               <td className="col-line">{line.line_no}</td>
               <td className="col-time">{formatTimestamp(line.timestamp)}</td>
@@ -99,9 +116,9 @@ function LogTable({ items, flagged = NO_FLAGS, selectedBlock = null }: LogTableP
 }
 
 /** A line that didn't parse spans the row as raw text. */
-function RawRow({ line }: { line: LogLine }) {
+function RawRow({ line, focused, rowRef }: { line: LogLine; focused: boolean; rowRef?: Ref<HTMLTableRowElement> }) {
   return (
-    <tr className="row-raw">
+    <tr ref={rowRef} className={`row-raw${focused ? ' row-focused' : ''}`} tabIndex={focused ? -1 : undefined}>
       <td className="col-line">{line.line_no}</td>
       <td colSpan={4} className="col-message">
         <span className="tag" title="This line didn't match the HDFS format, so it's shown as is.">
