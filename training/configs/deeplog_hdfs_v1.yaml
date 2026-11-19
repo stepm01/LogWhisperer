@@ -1,0 +1,31 @@
+# DeepLog-style LSTM on HDFS, random split (#61).
+# Run: python training/train.py --config training/configs/deeplog_hdfs_v1.yaml
+
+run_name: deeplog-hdfs-v1
+owner: stanleys12
+task: anomaly_detection
+dataset: hdfs
+split_file: training/splits/hdfs_v1.json   # never edit a split after anyone has used it
+seed: 42
+
+model:
+  type: lstm
+  params:
+    window: 10          # events the model sees before predicting the next one (DeepLog's h)
+    embedding: 16
+    hidden: 128
+    layers: 2
+    weighting: log      # count | log | uniform: how much each distinct (window, next event) pair counts
+
+train:
+  epochs: 30           # chosen on validation F1 (see the PR for the sweep)
+  batch_size: 512
+  learning_rate: 0.001
+  device: auto          # auto picks cuda, then mps (Apple), then cpu
+
+logging:
+  wandb_entity: log-whisperer
+  wandb_project: logwhisperer
+
+output:
+  hf_repo: logwhisperer-models/logwhisperer

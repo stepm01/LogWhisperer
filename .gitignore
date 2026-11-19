@@ -20,6 +20,7 @@ build/
 data/raw/
 data/processed/
 data/samples/
+models/
 checkpoints/
 wandb/
 *.pt
