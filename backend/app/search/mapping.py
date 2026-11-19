@@ -14,6 +14,7 @@ INDEX_BODY = {
             "raw": {"type": "text"},
             "parsed": {"type": "boolean"},
             "block_ids": {"type": "keyword"},
+            "event_id": {"type": "keyword"},
         }
     }
 }

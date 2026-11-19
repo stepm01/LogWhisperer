@@ -38,6 +38,7 @@ def test_defaults_and_complete_response_shape(api: tuple[TestClient, Mock]) -> N
         raw="081109 203615 148 INFO dfs.DataNode: Receiving blk_-42\n",
         parsed=True,
         block_ids=["blk_-42"],
+        event_id="E5",
     )
     reader.return_value = (123, [line])
 
@@ -60,6 +61,7 @@ def test_defaults_and_complete_response_shape(api: tuple[TestClient, Mock]) -> N
                 "raw": "081109 203615 148 INFO dfs.DataNode: Receiving blk_-42\n",
                 "parsed": True,
                 "block_ids": ["blk_-42"],
+                "event_id": "E5",
             }
         ],
     }
@@ -170,6 +172,11 @@ def test_combined_filters_reach_reader_with_repeatable_levels_and_utc_dates(
             "2008-11-09T20:37:00",
             LogFilters(end=datetime(2008, 11, 9, 20, 37, tzinfo=UTC)),
         ),
+        (
+            "block_id",
+            "blk_-1608999687919862906",
+            LogFilters(block_ids=("blk_-1608999687919862906",)),
+        ),
     ],
 )
 def test_each_filter_is_optional(
@@ -204,6 +211,76 @@ def test_invalid_dates_return_exact_400_before_retrieving(
 
     assert response.status_code == 400
     assert response.json() == {"detail": f"{name} must be an ISO 8601 date-time."}
+    reader.assert_not_called()
+
+
+def test_repeated_block_ids_combine_with_other_filters(
+    api: tuple[TestClient, Mock],
+) -> None:
+    client, reader = api
+
+    response = client.get(
+        "/api/logs",
+        params=[
+            ("file_id", "file-a"),
+            ("level", "WARN"),
+            ("block_id", "blk_38865049064139660"),
+            ("block_id", "blk_-1608999687919862906"),
+        ],
+    )
+
+    assert response.status_code == 200
+    reader.assert_called_once_with(
+        "file-a",
+        1,
+        50,
+        LogFilters(
+            level=("WARN",),
+            block_ids=("blk_38865049064139660", "blk_-1608999687919862906"),
+        ),
+    )
+
+
+def test_two_hundred_block_ids_are_allowed(api: tuple[TestClient, Mock]) -> None:
+    client, reader = api
+    ids = [f"blk_{n}" for n in range(200)]
+
+    response = client.get(
+        "/api/logs", params=[("file_id", "file-a")] + [("block_id", i) for i in ids]
+    )
+
+    assert response.status_code == 200
+    reader.assert_called_once_with("file-a", 1, 50, LogFilters(block_ids=tuple(ids)))
+
+
+def test_more_than_two_hundred_block_ids_return_exact_400(
+    api: tuple[TestClient, Mock],
+) -> None:
+    client, reader = api
+    params = [("file_id", "file-a")] + [("block_id", f"blk_{n}") for n in range(201)]
+
+    response = client.get("/api/logs", params=params)
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "At most 200 block IDs are allowed."}
+    reader.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "value", ["", "blk_", "blk_12a", "BLK_123", "123", "blk_1 ", "blk_1,blk_2"]
+)
+def test_malformed_block_id_returns_exact_400(
+    api: tuple[TestClient, Mock], value: str
+) -> None:
+    client, reader = api
+
+    response = client.get(
+        "/api/logs",
+        params=[("file_id", "file-a"), ("block_id", "blk_1"), ("block_id", value)],
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "block_id must look like blk_123."}
     reader.assert_not_called()
 
 

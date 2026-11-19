@@ -5,7 +5,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.search.queries import LogFilters, build_logs_query, parse_time_filter
+from app.search.queries import (
+    LogFilters,
+    build_logs_query,
+    parse_block_ids,
+    parse_time_filter,
+)
 
 START = datetime(2008, 11, 9, 20, 36, tzinfo=UTC)
 END = datetime(2008, 11, 9, 20, 37, tzinfo=UTC)
@@ -15,14 +20,16 @@ END = datetime(2008, 11, 9, 20, 37, tzinfo=UTC)
 @pytest.mark.parametrize("with_level", [False, True], ids=["no-level", "levels"])
 @pytest.mark.parametrize("with_start", [False, True], ids=["no-start", "start"])
 @pytest.mark.parametrize("with_end", [False, True], ids=["no-end", "end"])
+@pytest.mark.parametrize("with_block", [False, True], ids=["no-block", "blocks"])
 def test_each_filter_subset_combines_with_and(
-    with_q: bool, with_level: bool, with_start: bool, with_end: bool
+    with_q: bool, with_level: bool, with_start: bool, with_end: bool, with_block: bool
 ) -> None:
     filters = LogFilters(
         q="Receiving" if with_q else None,
         level=("WARN", "ERROR") if with_level else (),
         start=START if with_start else None,
         end=END if with_end else None,
+        block_ids=("blk_1", "blk_-2") if with_block else (),
     )
 
     query = build_logs_query("file-a", filters)
@@ -34,6 +41,9 @@ def test_each_filter_subset_combines_with_and(
     if with_level:
         # A terms clause selects either level; it must not require both.
         expected_filters.append({"terms": {"level": ["WARN", "ERROR"]}})
+    if with_block:
+        # Same for blocks: a line in either block matches.
+        expected_filters.append({"terms": {"block_ids": ["blk_1", "blk_-2"]}})
     bounds = {}
     if with_start:
         bounds["gte"] = "2008-11-09T20:36:00+00:00"
@@ -172,3 +182,30 @@ def test_invalid_time_has_the_field_specific_error(name: str, value: str) -> Non
         parse_time_filter(value, name)
 
     assert str(caught.value) == f"{name} must be an ISO 8601 date-time."
+
+
+@pytest.mark.parametrize("values", [None, []])
+def test_no_block_ids_means_no_block_filter(values: list[str] | None) -> None:
+    assert parse_block_ids(values) == ()
+
+
+def test_block_ids_keep_their_order() -> None:
+    assert parse_block_ids(["blk_38865049064139660", "blk_-1608999687919862906"]) == (
+        "blk_38865049064139660",
+        "blk_-1608999687919862906",
+    )
+
+
+def test_block_id_limit_is_checked_before_format() -> None:
+    with pytest.raises(ValueError) as caught:
+        parse_block_ids(["bad"] * 201)
+
+    assert str(caught.value) == "At most 200 block IDs are allowed."
+
+
+@pytest.mark.parametrize("value", ["", "blk_", "blk_-", "blk_1x", "x_blk_1", "blk_1\n"])
+def test_malformed_block_id_has_the_contract_error(value: str) -> None:
+    with pytest.raises(ValueError) as caught:
+        parse_block_ids(["blk_1", value])
+
+    assert str(caught.value) == "block_id must look like blk_123."

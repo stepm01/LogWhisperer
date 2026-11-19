@@ -14,6 +14,7 @@ from app.search import client as search_client
 from app.search import index_lines, indexing
 
 REFRESHED = {"_shards": {"total": 1, "successful": 1, "failed": 0}}
+ACKNOWLEDGED = {"acknowledged": True}
 
 
 @pytest.fixture
@@ -39,6 +40,7 @@ def make_line(line_no: int = 1) -> ParsedLine:
         raw="081109 203615 148 INFO dfs.DataNode$PacketResponder: Receiving blk_-42\n",
         parsed=True,
         block_ids=["blk_-42"],
+        event_id="E5",
     )
 
 
@@ -73,6 +75,7 @@ def test_creates_exact_mapping_and_indexes_json_without_changing_input(
                 "raw": {"type": "text"},
                 "parsed": {"type": "boolean"},
                 "block_ids": {"type": "keyword"},
+                "event_id": {"type": "keyword"},
             }
         }
     }
@@ -92,6 +95,7 @@ def test_creates_exact_mapping_and_indexes_json_without_changing_input(
 def test_existing_index_batches_4001_lines_then_refreshes_once(transport: Mock) -> None:
     transport.side_effect = [
         True,
+        ACKNOWLEDGED,
         bulk_success(2000),
         bulk_success(2000),
         bulk_success(1),
@@ -102,12 +106,16 @@ def test_existing_index_batches_4001_lines_then_refreshes_once(transport: Mock) 
 
     assert [call.args for call in transport.call_args_list] == [
         ("HEAD", "/logs"),
+        ("PUT", "/logs/_mapping"),
         ("POST", "/_bulk"),
         ("POST", "/_bulk"),
         ("POST", "/_bulk"),
         ("POST", "/logs/_refresh"),
     ]
-    for call, size in zip(transport.call_args_list[1:4], [2000, 2000, 1], strict=True):
+    assert transport.call_args_list[1].kwargs["body"] == {
+        "properties": {"event_id": {"type": "keyword"}}
+    }
+    for call, size in zip(transport.call_args_list[2:5], [2000, 2000, 1], strict=True):
         assert len(call.kwargs["body"].splitlines()) == size * 2
 
 
@@ -122,11 +130,11 @@ def test_preserves_unparsed_raw_and_null_fields(transport: Mock) -> None:
         raw="malformed log\r\n",
         parsed=False,
     )
-    transport.side_effect = [True, bulk_success(1), REFRESHED]
+    transport.side_effect = [True, ACKNOWLEDGED, bulk_success(1), REFRESHED]
 
     assert index_lines("file-b", [line]) == 1
 
-    document = json.loads(transport.call_args_list[1].kwargs["body"].splitlines()[1])
+    document = json.loads(transport.call_args_list[2].kwargs["body"].splitlines()[1])
     assert document == {
         "file_id": "file-b",
         "line_no": 2,
@@ -138,12 +146,15 @@ def test_preserves_unparsed_raw_and_null_fields(transport: Mock) -> None:
         "raw": "malformed log\r\n",
         "parsed": False,
         "block_ids": [],
+        "event_id": None,
     }
 
 
 def test_ids_isolate_files_and_are_stable_on_retry(transport: Mock) -> None:
     transport.side_effect = [
-        response for _ in range(3) for response in [True, bulk_success(1), REFRESHED]
+        response
+        for _ in range(3)
+        for response in [True, ACKNOWLEDGED, bulk_success(1), REFRESHED]
     ]
     for file_id in ["file-a", "file-b", "file-a"]:
         assert index_lines(file_id, [make_line()]) == 1
@@ -168,11 +179,35 @@ def test_concurrent_index_creation_is_allowed(transport: Mock) -> None:
     transport.side_effect = [
         False,
         RequestError(400, "resource_already_exists_exception"),
+        ACKNOWLEDGED,
         bulk_success(1),
         REFRESHED,
     ]
 
     assert index_lines("file-a", [make_line()]) == 1
+    assert transport.call_args_list[2].args == ("PUT", "/logs/_mapping")
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        {"acknowledged": False},
+        RequestError(400, "illegal_argument_exception"),
+    ],
+)
+def test_mapping_update_failure_stops_before_bulk_and_closes_client(
+    transport: Mock, failure: object
+) -> None:
+    transport.side_effect = [True, failure]
+
+    with pytest.raises((RuntimeError, RequestError)):
+        index_lines("file-a", [make_line()])
+
+    assert [call.args for call in transport.call_args_list] == [
+        ("HEAD", "/logs"),
+        ("PUT", "/logs/_mapping"),
+    ]
+    indexing.get_client().close.assert_called_once()
 
 
 def test_other_creation_errors_propagate_and_close_client(transport: Mock) -> None:
@@ -192,6 +227,7 @@ def test_partial_bulk_failure_propagates_without_reporting_success(
 ) -> None:
     transport.side_effect = [
         True,
+        ACKNOWLEDGED,
         {
             "errors": True,
             "items": [
@@ -209,28 +245,28 @@ def test_partial_bulk_failure_propagates_without_reporting_success(
     with pytest.raises(BulkIndexError):
         index_lines("file-a", [make_line(1), make_line(2)])
 
-    assert transport.call_count == 2
+    assert transport.call_count == 3
     indexing.get_client().close.assert_called_once()
 
 
 def test_transport_failure_propagates(transport: Mock) -> None:
     error = ConnectionError("N/A", "unavailable")
-    transport.side_effect = [True, error]
+    transport.side_effect = [True, ACKNOWLEDGED, error]
 
     with pytest.raises(ConnectionError) as caught:
         index_lines("file-a", [make_line()])
 
     assert caught.value is error
-    assert transport.call_count == 2
+    assert transport.call_count == 3
 
 
 def test_incomplete_bulk_response_is_rejected(transport: Mock) -> None:
-    transport.side_effect = [True, bulk_success(1)]
+    transport.side_effect = [True, ACKNOWLEDGED, bulk_success(1)]
 
     with pytest.raises(RuntimeError, match="Only 1 of 2"):
         index_lines("file-a", [make_line(1), make_line(2)])
 
-    assert transport.call_count == 2
+    assert transport.call_count == 3
 
 
 @pytest.mark.parametrize(
@@ -243,7 +279,7 @@ def test_incomplete_bulk_response_is_rejected(transport: Mock) -> None:
 def test_refresh_failure_does_not_report_success(
     transport: Mock, failure: object
 ) -> None:
-    transport.side_effect = [True, bulk_success(1), failure]
+    transport.side_effect = [True, ACKNOWLEDGED, bulk_success(1), failure]
 
     with pytest.raises((RequestError, RuntimeError)):
         index_lines("file-a", [make_line()])

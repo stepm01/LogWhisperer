@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import type { LogLine } from '../api'
+import { flaggedScore, formatScore } from '../anomalies'
 
 /** `2008-11-09T20:35:18` -> `2008-11-09 20:35:18`. Shown as stored (UTC), never converted. */
 function formatTimestamp(timestamp: string | null): string {
@@ -11,8 +13,44 @@ function levelClass(level: string | null): string {
   return 'level'
 }
 
-/** One page of log lines. Lines that didn't parse span the row as raw text. */
-function LogTable({ items }: { items: LogLine[] }) {
+const NO_FLAGS = new Map<string, number>()
+
+interface LogTableProps {
+  items: LogLine[]
+  /** Block ID -> score for flagged blocks; lines in them are marked. */
+  flagged?: Map<string, number>
+  /** A block chosen in the anomaly panel; its lines are outlined and scrolled to. */
+  selectedBlock?: string | null
+}
+
+/** Marks a line in a flagged block with an icon and a label, not color alone. */
+function FlagTag({ score }: { score: number }) {
+  return (
+    <span
+      className="tag tag-flagged"
+      title={`This line belongs to a block flagged as unusual (score ${formatScore(score)}; higher is more unusual).`}
+    >
+      <span aria-hidden="true">⚠ </span>
+      Unusual {formatScore(score)}
+    </span>
+  )
+}
+
+/**
+ * One page of log lines. Lines that didn't parse span the row as raw text.
+ * Lines in flagged blocks are marked, and the selected block's lines outlined.
+ */
+function LogTable({ items, flagged = NO_FLAGS, selectedBlock = null }: LogTableProps) {
+  const firstSelected = useRef<HTMLTableRowElement>(null)
+  const firstSelectedLine = selectedBlock
+    ? items.find((line) => line.block_ids.includes(selectedBlock))?.line_no
+    : undefined
+
+  // Bring the chosen block's first line on this page into view.
+  useEffect(() => {
+    firstSelected.current?.scrollIntoView({ block: 'center' })
+  }, [selectedBlock, firstSelectedLine])
+
   return (
     <table className="log-table">
       <thead>
@@ -33,29 +71,45 @@ function LogTable({ items }: { items: LogLine[] }) {
         </tr>
       </thead>
       <tbody>
-        {items.map((line) =>
-          line.parsed ? (
-            <tr key={line.line_no}>
+        {items.map((line) => {
+          if (!line.parsed) return <RawRow key={line.line_no} line={line} />
+          const score = flaggedScore(line.block_ids, flagged)
+          const selected = selectedBlock !== null && line.block_ids.includes(selectedBlock)
+          const classes = [score !== null && 'row-flagged', selected && 'row-selected'].filter(Boolean).join(' ')
+          return (
+            <tr
+              key={line.line_no}
+              ref={line.line_no === firstSelectedLine ? firstSelected : undefined}
+              className={classes || undefined}
+            >
               <td className="col-line">{line.line_no}</td>
               <td className="col-time">{formatTimestamp(line.timestamp)}</td>
               <td className={levelClass(line.level)}>{line.level}</td>
               <td className="col-component">{line.component}</td>
-              <td className="col-message">{line.message}</td>
-            </tr>
-          ) : (
-            <tr key={line.line_no} className="row-raw">
-              <td className="col-line">{line.line_no}</td>
-              <td colSpan={4} className="col-message">
-                <span className="tag" title="This line didn't match the HDFS format, so it's shown as is.">
-                  Not parsed
-                </span>
-                {line.raw.trimEnd()}
+              <td className="col-message">
+                {score !== null && <FlagTag score={score} />}
+                {line.message}
               </td>
             </tr>
-          ),
-        )}
+          )
+        })}
       </tbody>
     </table>
+  )
+}
+
+/** A line that didn't parse spans the row as raw text. */
+function RawRow({ line }: { line: LogLine }) {
+  return (
+    <tr className="row-raw">
+      <td className="col-line">{line.line_no}</td>
+      <td colSpan={4} className="col-message">
+        <span className="tag" title="This line didn't match the HDFS format, so it's shown as is.">
+          Not parsed
+        </span>
+        {line.raw.trimEnd()}
+      </td>
+    </tr>
   )
 }
 

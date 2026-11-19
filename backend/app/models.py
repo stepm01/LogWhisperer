@@ -17,6 +17,7 @@ class ParsedLine(BaseModel):
     raw: str
     parsed: bool
     block_ids: list[str] = []
+    event_id: str | None = None
 
 
 class LogLine(ParsedLine):

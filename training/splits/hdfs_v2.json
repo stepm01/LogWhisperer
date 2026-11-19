@@ -1,0 +1,31 @@
+{
+  "name": "hdfs_v2",
+  "dataset": "Loghub HDFS_v1 (anomaly_label.csv, one example per block ID)",
+  "unit": "block_id",
+  "seed": null,
+  "method": "Sort all labelled blocks by (timestamp of the block's first log line, line number of that line, block_id). With n blocks: train = first n*60//100, validation = up to n*80//100, test = the rest. Timestamps come from the app's parse_line and are treated as UTC.",
+  "code": "training/splits/hdfs_v2.py: load_hdfs_v2_parts()",
+  "parts": {
+    "train": {
+      "blocks": 345036,
+      "anomalies": 11158,
+      "first_line_from": "2008-11-09T20:35:18",
+      "first_line_to": "2008-11-11T04:17:26",
+      "sha256_of_sorted_ids": "0da0f91b3eed1088f4b0f3539bc8b18462d4d3d168eb81cb4b0ed3803cf714e3"
+    },
+    "validation": {
+      "blocks": 115012,
+      "anomalies": 4001,
+      "first_line_from": "2008-11-11T04:17:26",
+      "first_line_to": "2008-11-11T07:42:33",
+      "sha256_of_sorted_ids": "b0d683aca8c5213b2ca9309db11992ed6b8c12fad4e055cf9186962a38f6b65f"
+    },
+    "test": {
+      "blocks": 115013,
+      "anomalies": 1679,
+      "first_line_from": "2008-11-11T07:42:33",
+      "first_line_to": "2008-11-11T11:04:13",
+      "sha256_of_sorted_ids": "5bdb985b8946bb5b44c8b83b9ed3e8da3689f753c0c329d21c942e3f40895117"
+    }
+  }
+}

@@ -36,8 +36,9 @@ backend/
     models.py          # ParsedLine, LogLine (schemas below)   (#20, Andre)
     api/upload.py      # POST /api/logs/upload                 (#25, Andre)
     api/logs.py        # GET  /api/logs                        (#28, #32, Austin)
-    parsing/           # HDFS line parser                      (#24, Andre)
+    parsing/           # HDFS fields (#24, Andre), event matching (#59, Austin)
     search/            # OpenSearch client, mapping, indexing, query builder (#27, #32, Austin)
+    ask/               # questions: LLM query agent, guardrails, file context (#67, Stepan)
   tests/               # pytest; fixtures in tests/fixtures/
   requirements.txt
 frontend/              # Vite + React + TypeScript              (#21, #29, #30, #34, #35, Stanley)
@@ -58,7 +59,7 @@ docker-compose.yml     # (#22, Gantamir)
 - **Frontend:** Node 20+, Vite, React, TypeScript (strict), ESLint, the browser `fetch` API.
 - **Search:** OpenSearch 2.x, single node, security plugin disabled for local development only.
 - **Local ports:** backend `8000`, frontend `5173`, OpenSearch `9200`.
-- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
+- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
 - **Data:** the sample everyone tests on is `data/samples/hdfs_100k.log`, created by `scripts/download_hdfs.py` (#23).
 
 ## Contracts (do not change without team agreement)
@@ -91,10 +92,16 @@ class ParsedLine(BaseModel):
     raw: str                        # the original line, always kept
     parsed: bool                    # False -> only line_no and raw are meaningful
     block_ids: list[str] = []
+    event_id: str | None = None     # Loghub E1–E29; None if unparsed or unmatched
 
 class LogLine(ParsedLine):
     file_id: str
 ```
+
+`event_id` is assigned by matching the parsed message against the 29 canonical
+Loghub HDFS_v1 templates. An unmatched message can still have `parsed: true`;
+its other fields remain valid. Existing documents without `event_id` are read
+as `None`. Raw text, block IDs and line numbering are preserved.
 
 ### OpenSearch index `logs`
 
@@ -113,17 +120,36 @@ Document `_id` is `"{file_id}:{line_no}"`. Mapping:
       "message":   { "type": "text" },
       "raw":       { "type": "text" },
       "parsed":    { "type": "boolean" },
-      "block_ids": { "type": "keyword" }
+      "block_ids": { "type": "keyword" },
+      "event_id":  { "type": "keyword" }
     }
   }
 }
 ```
 
+Before bulk indexing into an existing Sprint 1 index, the indexer explicitly
+adds the `event_id` keyword mapping. This does not backfill older documents;
+re-upload a file to assign event IDs to its lines.
+
 ### Internal Python interfaces
 
 - `backend/app/parsing`: `parse_line(line: str, line_no: int) -> ParsedLine`
+- `backend/app/parsing`: `EventMatcher().match(message: str) -> str | None`;
+  `EventMatcher().event_ids` lists the canonical IDs in the spike's lexicographic
+  column order for event-count vectors. The parser reuses one compiled matcher.
 - `backend/app/search`: `index_lines(file_id: str, lines: list[ParsedLine]) -> int` (returns the number indexed; creates the index with the mapping if missing)
-- The upload endpoint gets `index_lines` through a FastAPI dependency so tests can swap in a fake. **Tests in CI must not need a running OpenSearch.**
+- `backend/app/search/anomalies`: `build_anomalies_query(file_id: str, flagged_only: bool = True) -> dict` is pure; `read_anomalies(file_id: str, page: int, page_size: int, flagged_only: bool = True) -> tuple[int, str, list[dict]]` returns the exact matching count, model name and stored block items from the `anomalies` index defined in #62. Retrieval owns and closes its client and never loads a scoring model.
+- `backend/app/ask`:
+  - `get_file_context(file_id: str) -> FileContext` (line count, first and last timestamp, level counts)
+  - `generate_query(question: str, file_id: str, context: FileContext, client: anthropic.Anthropic) -> QueryResult`: `status` is `"ok"` (with a guarded `body` for the `logs` index and an `answer_type` of `count`, `lines` or `aggregation`) or `"unsupported"` (with the reason in `explanation`). Raises `ValueError("Question is empty.")` and `LLMUnavailableError` when the API call fails.
+  - `guard_query(raw: dict, file_id: str) -> dict` (the server-side guardrails; raises `UnsafeQueryError`). Every model-written query goes through it before it runs.
+  - `generate_answer(question: str, file_id: str, query_result: QueryResult, client: anthropic.Anthropic, *, search_client: OpenSearch | None = None) -> AnswerResult` (#68): runs the guarded query from #67, rechecking its allowlists and file scope before execution. The result has `status` (`"answered"`, `"no_match"`, or `"unsupported"`), `answer`, `query` (the guarded body, or `None` when unsupported), `lines` (at most 20 `LogLine` evidence items), `model`, and `input_tokens`/`output_tokens` (query plus answer generation).
+    - The answer model receives only the question, exact hit count, aggregations and at most 20 returned evidence lines. Long `raw`/`message` fields are truncated to 4,000 characters plus a truncation marker in the model prompt; returned `LogLine` values are preserved.
+    - Nonzero count/aggregation queries with `size: 0` get a bounded evidence lookup using the same filters. Model answers have one or two sentence entries, each citing only supplied evidence lines; the app appends the checked citations.
+    - An exact count of zero returns `"answered"` with `"There are 0 matching log lines."`, no citations and no answer-model call. This is a confirmed count, not insufficient evidence.
+    - Other empty results, a missing index, or unusable/refused model output return `"no_match"` and `"I don't know."`. Unsupported queries preserve the query agent's explanation and do no I/O.
+    - Empty questions raise `ValueError("Question is empty.")`; answer API failures raise `LLMUnavailableError`. Unsafe queries, search failures and incomplete search results propagate rather than becoming guessed answers. A supplied search client belongs to the caller; otherwise the function creates and closes one.
+- The upload endpoint gets `index_lines` through a FastAPI dependency so tests can swap in a fake; the ask endpoint gets its LLM client from `get_llm_client` the same way. **Tests in CI must not need a running OpenSearch or an API key.**
 
 ### HTTP API
 
@@ -154,6 +180,7 @@ All errors use FastAPI's default shape: `{"detail": "Human-readable message."}`.
 | `q` | no | full-text search over `message` and `raw` (US-2) |
 | `level` | no | repeatable: `level=WARN&level=ERROR` (US-2) |
 | `start`, `end` | no | ISO 8601 date-times, inclusive (US-2) |
+| `block_id` | no | repeatable, up to 200: lines whose `block_ids` include any of them (#87) |
 
 Filters combine with AND. Results are sorted by `line_no` ascending. An unknown `file_id` returns `total: 0`.
 
@@ -163,25 +190,78 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
                    "pid": 143, "level": "INFO", "component": "dfs.DataNode$DataXceiver",
                    "message": "Receiving block blk_-1608999687919862906 src: ...",
                    "raw": "081109 203518 143 INFO dfs.DataNode$DataXceiver: Receiving block ...",
-                   "parsed": true, "block_ids": ["blk_-1608999687919862906"] } ] }
+                   "parsed": true, "block_ids": ["blk_-1608999687919862906"],
+                   "event_id": "E5" } ] }
 ```
 
 - `400 {"detail": "start must be an ISO 8601 date-time."}` (same for `end`)
+- `400 {"detail": "At most 200 block IDs are allowed."}`
+- `400 {"detail": "block_id must look like blk_123."}` (each value must match `blk_-?\d+`)
+
+**`GET /api/anomalies`** (#63)
+
+| Param | Required | Notes |
+|---|---|---|
+| `file_id` | yes | from the upload response |
+| `flagged_only` | no | default `true`; `false` returns all scored blocks |
+| `page` | no | ≥ 1, default 1 |
+| `page_size` | no | 1–200, default 50 |
+
+```json
+200 { "total": 146, "page": 1, "page_size": 50,
+      "model": "lookup-rule-hdfs-v1",
+      "items": [ { "block_id": "blk_-42", "score": 1.0, "flagged": true,
+                   "first_line": 3, "last_line": 9, "line_count": 4 } ] }
+```
+
+The endpoint reads the stored `flagged` verdict, not a score threshold. Items are
+sorted by `score` descending, then `block_id` ascending so tied scores paginate
+consistently, including beyond OpenSearch's default 10,000-result window.
+`total` counts the matching blocks across all pages. `model` comes from all scored
+blocks in this file, so it is retained even when no blocks match `flagged_only`
+or the requested page is empty. Unknown files, files without scored blocks and a
+missing `anomalies` index return `total: 0`, `items: []` and `model: ""`.
+Invalid/missing parameters use FastAPI's default 422 validation response; search
+failures and incomplete results use `500 {"detail": "Internal Server Error"}`.
+Retrieval is injected through `get_anomaly_reader` for offline tests.
 
 **Frontend tip:** until the backend endpoints are merged, mock these exact responses so the frontend and backend meet in the middle.
 
 ## How we work
 
-1. **One issue per branch**, from the latest `main`: `feature/<issue-number>-<short-name>` (spikes: `spike/<issue-number>-<short-name>`).
+1. **One issue per branch**, from the latest `main`. Course tasks use `task/<task-id>` (see below). Other work uses `feature/<issue-number>-<short-name>` (spikes: `spike/<issue-number>-<short-name>`).
 2. **Small pull requests.** Put `Closes #<n>` in the description and tick the Definition of Done in the PR template.
-3. **At least one teammate reviews** before merging. CI must pass.
+3. **At least one teammate reviews** before merging. CI must pass. Merge with a **merge commit**, not squash or rebase.
 4. **Never commit** secrets, `.env`, datasets, or model files (`.gitignore` covers the common cases).
 5. **Spikes** produce `spikes/<issue>-<name>/FINDINGS.md`: what you tried, what worked, what you recommend. Keep it short.
 6. **Move your card on the Scrum board**: Sprint 1 → In Progress (when you start) → In Review (when your PR is open). It moves to Done on its own when the PR merges and closes the issue. Mention blockers at stand-up.
 
+### Course tasks (graded every sprint)
+
+Each person owns **at least two** tasks per sprint that follow the [course sprint task specification](https://github.com/scottyUX/Software-engineering-in-the-age-of-ai/blob/main/resources/cse115a-sprint-task-specifications.md). That document is the authority; this is the short version.
+
+- **Task ID:** `US-<story>-T-<n>`, from the issue title: "Task 5.1" → `US-5-T-1`. Each ID is used once in this repository, ever. The ID appears in the task file name and front matter, the branch, both tags, the test names and the PR title.
+- **Which tasks count:** one assignee only; at least 2 hours; changes behavior a user or another part of the system can observe (tests-only tasks don't count); finishable in 2–3 days including review.
+- **Steps:**
+  1. Copy [`docs/task-template.md`](docs/task-template.md) to `docs/tasks/sprint-<N>/<task-id>.md` and fill it in. Add a card to the Scrum board.
+  2. `git switch -c task/<task-id>` from an up-to-date `main`.
+  3. Commit the task file **alone**: `git add docs/tasks/sprint-<N>/<task-id>.md && git commit -m "<task-id>: task spec"`. Check `git status` first: nothing else may be staged.
+  4. Before writing any code: `git tag <task-id>-base && git push origin task/<task-id> <task-id>-base`. Never amend, rebase or force-push this commit afterwards.
+  5. Implement, with at least one test per acceptance criterion. Every test name starts with the task ID: `test_US_5_T_1_...` in Python, `'US-5-T-1 ...'` in TypeScript. Tests live in a `tests/` folder or `*.test.ts` files.
+  6. Open the PR from your own account, titled `<task-id>: <title>`. Within `docs/tasks/` it changes only your task file. Before merging, `git log --oneline --reverse origin/main..` must list the task spec commit first.
+  7. After the merge: `git tag <task-id>-done <merge commit sha> && git push origin <task-id>-done`, then add the PR in the Repo Metrics app.
+- **Mistakes:** if the spec commit isn't first, or a tag is wrong, follow "Fixing mistakes" in the course specification, or ask a TA. Don't move a tag a teammate created.
+- **Submitting in Repo Metrics:** the app checks the PR, not the issue. Common failures and what to do:
+  - *"No task file was found in `docs/tasks/sprint-<N>/` in this PR."* The PR has no task file for that sprint. PRs made before we adopted this workflow (before Nov 18, 2026) have none and **can't be submitted**. Don't add a task file to an old or merged PR, and don't rewrite history to fake one. Instead, pick an unfinished task and do it through steps 1–7.
+  - The folder must match the sprint you submit for: `docs/tasks/sprint-3/` for Sprint 3, `docs/tasks/sprint-4/` for Sprint 4. To submit a task for a sprint that has already ended, write it in that sprint's folder and say so openly in its Description (date written, and that it is late). Never backdate.
+  - *"`<task-id>-done` tag on the merge commit"* fails: get the merge commit with `gh pr view <PR number> --json mergeCommit --jq .mergeCommit.oid`, then run step 7. Press **Re-check** in the app.
+  - The course also expects the PR to be **reviewed** before it is merged, even though the app doesn't check it. Get a teammate's approval first.
+  - Worked example: `docs/tasks/sprint-3/US-7-T-1.md` and PR #128, with the tags `US-7-T-1-base` and `US-7-T-1-done`.
+
 ## Rules for AI agents
 
 - Start by reading this file and the assigned issue. **Propose a plan** (files to create or change, how you'll test) and wait for the human's OK before writing code.
+- For a course task, the task file comes first: write it, commit it alone on `task/<task-id>`, push the `<task-id>-base` tag, and only then write code. Never amend, rebase or force-push that commit, and never move or delete tags without the human's OK.
 - Stay inside the issue's scope and the owner's folders. Don't refactor or "improve" unrelated code.
 - Follow the contracts above exactly: names, fields, status codes, error messages. If something is missing or ambiguous, ask; don't invent a new contract.
 - Write tests alongside the code. Run `pytest` and `ruff check .` (backend) or `npm run lint && npm run build` (frontend) before saying you're done.

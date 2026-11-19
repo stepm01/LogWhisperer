@@ -148,6 +148,8 @@ export interface LogsQuery {
   /** ISO 8601 date-times (UTC), both inclusive. */
   start?: string
   end?: string
+  /** Lines mentioning any of these blocks; serialized as repeated block_id values. */
+  block_id?: string[]
 }
 
 /** GET /api/logs: one page of a file's lines, sorted by line_no. Filters combine with AND. */
@@ -159,5 +161,52 @@ export function getLogs(query: LogsQuery, signal?: AbortSignal): Promise<LogsRes
   for (const level of query.level ?? []) params.append('level', level)
   if (query.start) params.set('start', query.start)
   if (query.end) params.set('end', query.end)
+  for (const blockId of query.block_id ?? []) params.append('block_id', blockId)
   return request<LogsResponse>(`/api/logs?${params}`, { signal })
+}
+
+/** One scored block from GET /api/anomalies (proposed in #63). Higher scores are more unusual. */
+export interface AnomalyBlock {
+  block_id: string
+  score: number
+  flagged: boolean
+  first_line: number
+  last_line: number
+  line_count: number
+}
+
+export interface AnomaliesResponse {
+  total: number
+  page: number
+  page_size: number
+  /** Name of the model that scored the blocks. */
+  model: string
+  /** Sorted by score, most unusual first. */
+  items: AnomalyBlock[]
+}
+
+export interface AnomaliesQuery {
+  file_id: string
+  flagged_only?: boolean
+  page?: number
+  page_size?: number
+}
+
+/**
+ * True while GET /api/anomalies (#63) isn't merged: answers come from sample data in
+ * `src/mocks/` instead. Set `VITE_MOCK_ANOMALIES=true` in `.env` (see `.env.example`).
+ */
+export const MOCK_ANOMALIES = import.meta.env.VITE_MOCK_ANOMALIES === 'true'
+
+/** GET /api/anomalies: one page of a file's scored blocks, most unusual first. */
+export async function getAnomalies(query: AnomaliesQuery, signal?: AbortSignal): Promise<AnomaliesResponse> {
+  if (MOCK_ANOMALIES) {
+    const { mockAnomalies } = await import('./mocks/mockAnomalies')
+    return mockAnomalies(query, signal)
+  }
+  const params = new URLSearchParams({ file_id: query.file_id })
+  if (query.flagged_only !== undefined) params.set('flagged_only', String(query.flagged_only))
+  if (query.page !== undefined) params.set('page', String(query.page))
+  if (query.page_size !== undefined) params.set('page_size', String(query.page_size))
+  return request<AnomaliesResponse>(`/api/anomalies?${params}`, { signal })
 }

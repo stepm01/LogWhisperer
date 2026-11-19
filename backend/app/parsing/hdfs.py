@@ -4,6 +4,9 @@ import re
 from datetime import datetime
 
 from app.models import ParsedLine
+from app.parsing.events import EventMatcher
+
+_EVENT_MATCHER = EventMatcher()
 
 HDFS_LINE_PATTERN = re.compile(
     r"^(?P<date>\d{6})\s+"
@@ -41,6 +44,7 @@ def parse_line(line: str, line_no: int) -> ParsedLine:
         raw=content,
         parsed=True,
         block_ids=BLOCK_ID_PATTERN.findall(message),
+        event_id=_EVENT_MATCHER.match(message),
     )
 
 
