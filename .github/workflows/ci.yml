@@ -101,3 +101,6 @@ jobs:
       # `npm run build` is `tsc -b && vite build`, so this is the type check too.
       - name: Build
         run: npm run build
+
+      - name: Test
+        run: npm test
