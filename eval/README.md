@@ -52,3 +52,35 @@ backend/.venv/bin/ruff check eval
 
 The five exact example questions embedded in the #67 query-agent prompt are
 intentionally excluded from this set.
+
+## Score the question box
+
+With the backend running (and `/api/ask` from #69 available):
+
+```bash
+python -m eval.run --questions eval/questions_v1.jsonl
+```
+
+The runner checks that `data/samples/hdfs_demo.log` is the fixed sample,
+uploads it through `POST /api/logs/upload`, sends each question to
+`POST /api/ask`, and prints accuracy (overall and per answer type), the
+average time per answer and the total cost. Every wrong answer is printed with
+what the runner read from it, so you can check the verdict. Full details go to
+`data/processed/eval/` (git-ignored).
+
+- `--file-id <id>`: reuse a copy of the sample you already uploaded.
+- `--api <url>`: a backend other than `http://localhost:8000`.
+- `--record "what changed" --who @you`: also add a row to `docs/results.md`.
+
+**How answers are compared** (`eval/scoring.py`): by `answer_type`, never by
+string match. Counts take the first number that isn't a time, date, block ID,
+component or line citation ("two" counts as 2). Lists compare as sets of the
+same kind of item (levels, components, block IDs or numbers), so order doesn't
+matter but a missing or extra item does. Times accept ISO, "date time" and HDFS
+forms. Yes/no reads a leading yes/no, a negation, or a count. An answer whose
+status isn't `answered` counts as wrong.
+
+**Cost** comes from token counts. The runner reads
+`usage: {"input_tokens", "output_tokens"}` from each `/api/ask` response and
+prices it with `PRICES` in `eval/run.py`. Without token counts, cost shows as
+unknown.
