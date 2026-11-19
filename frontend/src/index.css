@@ -340,6 +340,166 @@ progress::-moz-progress-bar {
   border-radius: 4px;
 }
 
+/* Questions */
+
+.ask {
+  margin-bottom: 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.ask-head,
+.ask-form,
+.ask-status,
+.ask-answer {
+  padding: 12px 16px;
+}
+
+.ask-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.ask-head h2,
+.ask-answer h3,
+.ask-evidence h4 {
+  margin: 0;
+}
+
+.ask-head h2 {
+  font-size: 18px;
+}
+
+.ask-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.ask-form {
+  padding-top: 0;
+}
+
+.ask-form > label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ask-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ask-controls input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ask-form .field-error {
+  margin: 6px 0 0;
+}
+
+.ask-status {
+  margin: 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.ask-alert {
+  border-top: 1px solid var(--border);
+}
+
+.ask-answer {
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ask-answer-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.ask-answer h3 {
+  font-size: 16px;
+}
+
+.ask-answer-text {
+  margin: 8px 0 0;
+}
+
+.ask-evidence {
+  margin-top: 16px;
+}
+
+.ask-evidence h4 {
+  font-size: 14px;
+}
+
+.ask-evidence ol {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-evidence-item {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.ask-evidence-item:last-child {
+  padding-bottom: 0;
+}
+
+.ask-line-link {
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+.ask-evidence-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ask-evidence-item p {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ask-query {
+  margin-top: 16px;
+}
+
+.ask-query summary {
+  width: fit-content;
+  color: var(--focus);
+  cursor: pointer;
+}
+
+.ask-query pre {
+  max-height: 320px;
+  margin: 8px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
 /* Filters */
 
 .filters {
@@ -665,6 +825,15 @@ select:hover:not(:disabled) {
 }
 
 @media (max-width: 520px) {
+  .ask-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .ask-controls button {
+    width: 100%;
+  }
+
   /* Keep the pager on one line on phones; the page box still jumps anywhere. */
   .pagination [aria-label='First page'],
   .pagination [aria-label='Last page'] {
@@ -787,4 +956,13 @@ select:hover:not(:disabled) {
 
 .log-table tr.row-selected td {
   border-bottom-color: var(--flag-border);
+}
+
+.log-table tr.row-focused td,
+.log-table tbody tr.row-focused:hover td {
+  background: color-mix(in srgb, var(--focus) 12%, var(--bg));
+}
+
+.log-table tr.row-focused td:first-child {
+  box-shadow: inset 4px 0 0 var(--focus);
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchFlaggedBlocks } from '../anomalies'
 import { getLogs, type AnomalyBlock, type LogsResponse, type UploadResponse } from '../api'
 import AnomalyPanel from '../components/AnomalyPanel'
+import AskPanel from '../components/AskPanel'
 import FilterBar from '../components/FilterBar'
 import LogTable from '../components/LogTable'
 import Pagination from '../components/Pagination'
@@ -71,6 +72,7 @@ function LogsPage({ fileId }: { fileId: string }) {
   const [flagged, setFlagged] = useState<Map<string, number> | undefined>(undefined)
   const [flaggedError, setFlaggedError] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [focusedLine, setFocusedLine] = useState<number | null>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
   const activeFlagged = flaggedOnly ? flagged : undefined
   const activeFlaggedError = flaggedOnly && flaggedError
@@ -145,15 +147,20 @@ function LogsPage({ fileId }: { fileId: string }) {
 
   const pageCount = shown ? Math.max(1, Math.ceil(shown.total / pageSize)) : 1
 
-  const changeFilters = useCallback((next: Filters) => updateParams({ filters: next, page: 1 }), [])
+  const changeFilters = useCallback((next: Filters) => {
+    setFocusedLine(null)
+    updateParams({ filters: next, page: 1 })
+  }, [setFocusedLine])
 
   function changePage(next: number, scroll = false) {
+    setFocusedLine(null)
     updateParams({ page: next })
     if (scroll) toolbarRef.current?.scrollIntoView({ block: 'start' })
   }
 
   /** Filters the table to the selected block while preserving the other filters. */
   function selectBlock(chosen: AnomalyBlock) {
+    setFocusedLine(null)
     updateParams({
       page: 1,
       block: chosen.block_id,
@@ -162,17 +169,31 @@ function LogsPage({ fileId }: { fileId: string }) {
   }
 
   function changeFlaggedOnly(next: boolean) {
+    setFocusedLine(null)
     updateParams({ page: 1, block: null, flaggedOnly: next })
   }
 
   function clearAllFilters() {
+    setFocusedLine(null)
     updateParams({ page: 1, filters: NO_FILTERS, block: null, flaggedOnly: false })
   }
 
   function changePageSize(nextSize: number) {
+    setFocusedLine(null)
     // Keep the first visible line on screen.
     const firstLine = (page - 1) * pageSize
     updateParams({ page: Math.floor(firstLine / nextSize) + 1, pageSize: nextSize })
+  }
+
+  /** Reveals a cited line in the unfiltered table, even when current filters hide it. */
+  function revealEvidence(lineNo: number) {
+    setFocusedLine(lineNo)
+    updateParams({
+      page: Math.ceil(lineNo / pageSize),
+      filters: NO_FILTERS,
+      block: null,
+      flaggedOnly: false,
+    })
   }
 
   const number = (n: number) => n.toLocaleString()
@@ -225,8 +246,13 @@ function LogsPage({ fileId }: { fileId: string }) {
         fileId={fileId}
         selectedBlock={block}
         onSelect={selectBlock}
-        onClearSelection={() => updateParams({ page: 1, block: null })}
+        onClearSelection={() => {
+          setFocusedLine(null)
+          updateParams({ page: 1, block: null })
+        }}
       />
+
+      <AskPanel fileId={fileId} onRevealLine={revealEvidence} />
 
       <FilterBar filters={filters} onChange={changeFilters} />
 
@@ -284,7 +310,7 @@ function LogsPage({ fileId }: { fileId: string }) {
 
           {shown.total > 0 ? (
             <div className={`table-wrap${loading ? ' table-loading' : ''}`} aria-busy={loading}>
-              <LogTable items={shown.items} flagged={flagged} selectedBlock={block} />
+              <LogTable items={shown.items} flagged={flagged} selectedBlock={block} focusedLine={focusedLine} />
             </div>
           ) : (
             <div className={`empty${loading ? ' table-loading' : ''}`} aria-busy={loading}>
