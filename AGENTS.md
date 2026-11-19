@@ -440,10 +440,10 @@ Each person owns **at least two** tasks per sprint that follow the [course sprin
 
 ## Useful links
 
-- Backlog and tasks: GitHub issues (`sprint-3` label and Sprint 3 milestone for committed work; #116 records deferred scope)
-- Current kickoff and handoffs: [docs/sprint-3-kickoff.md](docs/sprint-3-kickoff.md)
-- Sprint 3 stand-ups and burnup: [docs/sprint-3-scrum.md](docs/sprint-3-scrum.md)
-- Earlier-sprint materials audit: [docs/sprint-3-preparation.md](docs/sprint-3-preparation.md)
+- Backlog and tasks: GitHub issues (`sprint-4` label and Sprint 4 milestone for committed work; #137 records scope decisions)
+- Current kickoff and handoffs: [docs/sprint-4-kickoff.md](docs/sprint-4-kickoff.md)
+- Sprint 4 stand-ups and burnup: [docs/sprint-4-scrum.md](docs/sprint-4-scrum.md)
+- Earlier sprints: kickoff guides `docs/sprint-1-kickoff.md` to `docs/sprint-3-kickoff.md`, and the [earlier-sprint materials audit](docs/sprint-3-preparation.md)
 - Training workflow: `training/README.md`
 - Results: `docs/results.md`
 - Why we chose each tool and approach: `docs/decisions.md` (read before proposing a different tool)

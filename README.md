@@ -182,6 +182,5 @@ cd frontend && npm ci && npm run dev
 
 **Read [`AGENTS.md`](AGENTS.md) before you start.** It has the folder layout, data schemas, API contract and team rules. AI coding agents read it automatically. Current assignments, dependencies and contract decisions: [`docs/sprint-4-kickoff.md`](docs/sprint-4-kickoff.md). Earlier starter prompts remain in the Sprint 1–3 kickoff guides.
 
-Sprint 3 also has [shared and personal agent prompts](docs/sprint-3-kickoff.md#starter-prompts),
-[Scrum notes and burnup tracking](docs/sprint-3-scrum.md), and an
-[audit of the earlier-sprint materials](docs/sprint-3-preparation.md).
+Sprint 4 has [shared and personal agent prompts](docs/sprint-4-kickoff.md#starter-prompts)
+and [Scrum notes and burnup tracking](docs/sprint-4-scrum.md).
