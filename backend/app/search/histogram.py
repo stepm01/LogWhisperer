@@ -93,10 +93,17 @@ def build_histogram_query(
 
 
 def parse_histogram(response: dict[str, Any], interval: str) -> Histogram:
-    """Turn the date_histogram response into the API's bucket list."""
+    """Turn the date_histogram response into the API's bucket list.
+
+    Raises RuntimeError when a bucket's level counts don't add up to its line
+    count (more levels than the terms aggregation returns, or lines without a
+    level), rather than reporting a total that silently drops lines.
+    """
     buckets = []
     for bucket in response["aggregations"]["buckets"]["buckets"]:
         levels = {b["key"]: b["doc_count"] for b in bucket["levels"]["buckets"]}
+        if sum(levels.values()) != bucket["doc_count"]:
+            raise RuntimeError("OpenSearch returned incomplete level counts.")
         buckets.append(
             {
                 "start": bucket["key_as_string"],
@@ -107,6 +114,16 @@ def parse_histogram(response: dict[str, Any], interval: str) -> Histogram:
     return Histogram(interval=interval, buckets=buckets)
 
 
+def _search(client: OpenSearch, body: dict[str, Any]) -> dict[str, Any]:
+    """Reject partial or timed-out results instead of reporting wrong counts."""
+    response = client.search(
+        index=INDEX_NAME, body=body, allow_partial_search_results=False
+    )
+    if response.get("timed_out") or response["_shards"]["failed"]:
+        raise RuntimeError("OpenSearch returned incomplete histogram results.")
+    return response
+
+
 def _epoch_ms(aggregation: dict[str, Any]) -> datetime | None:
     millis = aggregation.get("value")
     return None if millis is None else datetime.fromtimestamp(millis / 1000, UTC)
@@ -115,16 +132,14 @@ def _epoch_ms(aggregation: dict[str, Any]) -> datetime | None:
 def read_histogram_with(
     client: OpenSearch, file_id: str, filters: LogFilters, interval: str | None
 ) -> Histogram:
-    """Run the range lookup (when choosing an interval) and the histogram."""
-    ranges = client.search(index=INDEX_NAME, body=build_range_query(file_id, filters))
+    """Run the range lookup and the histogram; incomplete results raise RuntimeError."""
+    ranges = _search(client, build_range_query(file_id, filters))
     first = _epoch_ms(ranges["aggregations"]["first"])
     last = _epoch_ms(ranges["aggregations"]["last"])
     if first is None or last is None:
         return Histogram(interval=interval or DEFAULT_INTERVAL)
     chosen = interval or choose_interval(first, last)
-    response = client.search(
-        index=INDEX_NAME, body=build_histogram_query(file_id, filters, chosen)
-    )
+    response = _search(client, build_histogram_query(file_id, filters, chosen))
     return parse_histogram(response, chosen)
 
 

@@ -32,9 +32,13 @@ def epoch_ms(moment: datetime) -> float:
     return moment.timestamp() * 1000
 
 
+COMPLETE = {"timed_out": False, "_shards": {"total": 1, "successful": 1, "failed": 0}}
+
+
 def range_response(first: datetime | None, last: datetime | None) -> dict:
     value = lambda moment: None if moment is None else epoch_ms(moment)  # noqa: E731
     return {
+        **COMPLETE,
         "hits": {"total": {"value": 0}, "hits": []},
         "aggregations": {
             "first": {"value": value(first)},
@@ -52,7 +56,7 @@ def bucket(start: str, **levels: int) -> dict:
 
 
 def histogram_response(*buckets: dict) -> dict:
-    return {"aggregations": {"buckets": {"buckets": list(buckets)}}}
+    return {**COMPLETE, "aggregations": {"buckets": {"buckets": list(buckets)}}}
 
 
 class FakeClient:
@@ -61,9 +65,13 @@ class FakeClient:
     def __init__(self, *responses: dict) -> None:
         self.responses = list(responses)
         self.bodies: list[dict] = []
+        self.partial_allowed: list[bool | None] = []
 
-    def search(self, index: str, body: dict) -> dict:
+    def search(
+        self, index: str, body: dict, allow_partial_search_results: bool | None = None
+    ) -> dict:
         self.bodies.append(body)
+        self.partial_allowed.append(allow_partial_search_results)
         return self.responses.pop(0)
 
 
@@ -377,7 +385,7 @@ def test_US_5_T_1_missing_index_returns_no_buckets(
     class NoIndexClient:
         closed = False
 
-        def search(self, index: str, body: dict) -> dict:
+        def search(self, index: str, body: dict, **kwargs) -> dict:
             raise NotFoundError(404, "index_not_found_exception", {})
 
         def close(self) -> None:
@@ -399,3 +407,79 @@ def test_US_5_T_1_parse_keeps_bucket_order() -> None:
         "2008-11-09T20:31:00",
         "2008-11-09T20:32:00",
     ]
+
+
+# Review of #127: incomplete searches and truncated level counts are errors, not
+# normal-looking (partial or empty) histograms.
+
+TIMED_OUT = {"timed_out": True}
+FAILED_SHARD = {"_shards": {"total": 2, "successful": 1, "failed": 1}}
+FIRST, LAST = T0, T0 + timedelta(minutes=2)
+
+
+@pytest.mark.parametrize("problem", [TIMED_OUT, FAILED_SHARD])
+@pytest.mark.parametrize("phase", ["range", "histogram"])
+def test_US_5_T_1_incomplete_search_in_either_phase_is_a_500(
+    api, phase: str, problem: dict
+) -> None:
+    client, clients = api
+    ranges, histogram = range_response(FIRST, LAST), THREE_BUCKETS
+    if phase == "range":
+        ranges = {**ranges, **problem}
+    else:
+        histogram = {**histogram, **problem}
+    clients.append(FakeClient(ranges, histogram))
+
+    response = client.get("/api/logs/histogram", params={"file_id": FILE_ID})
+
+    assert response.status_code == 500
+
+
+@pytest.mark.parametrize("problem", [TIMED_OUT, FAILED_SHARD])
+def test_US_5_T_1_incomplete_range_with_no_bounds_is_not_an_empty_file(
+    api, problem: dict
+) -> None:
+    client, clients = api
+    clients.append(FakeClient({**range_response(None, None), **problem}))
+
+    response = client.get("/api/logs/histogram", params={"file_id": FILE_ID})
+
+    assert response.status_code == 500
+
+
+def test_US_5_T_1_both_searches_disallow_partial_results(api) -> None:
+    client, clients = api
+    clients.append(FakeClient(range_response(FIRST, LAST), THREE_BUCKETS))
+
+    client.get("/api/logs/histogram", params={"file_id": FILE_ID})
+
+    assert clients[-1].partial_allowed == [False, False]
+
+
+def truncated_bucket(levels: int, returned: int) -> dict:
+    """A bucket with one line per level, where the terms agg returned only some."""
+    shown = bucket("2008-11-09T20:30:00", **{f"L{i:03d}": 1 for i in range(returned)})
+    shown["doc_count"] = levels
+    shown["levels"]["sum_other_doc_count"] = levels - returned
+    return shown
+
+
+def test_US_5_T_1_more_levels_than_returned_is_rejected_not_undercounted() -> None:
+    response = histogram_response(truncated_bucket(levels=101, returned=100))
+
+    with pytest.raises(RuntimeError, match="incomplete level counts"):
+        parse_histogram(response, "1m")
+
+
+def test_US_5_T_1_truncated_level_counts_are_a_500(api) -> None:
+    client, clients = api
+    clients.append(
+        FakeClient(
+            range_response(FIRST, FIRST),
+            histogram_response(truncated_bucket(levels=101, returned=100)),
+        )
+    )
+
+    response = client.get("/api/logs/histogram", params={"file_id": FILE_ID})
+
+    assert response.status_code == 500

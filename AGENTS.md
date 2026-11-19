@@ -246,6 +246,7 @@ Takes `file_id` (required), the same optional `q`, `level`, `start`, `end` and `
 - Lines without a timestamp (unparsed lines) aren't counted.
 - No matching lines (including an unknown `file_id`) returns `200` with `"buckets": []` and the requested interval, or `"1m"`.
 - `400 {"detail": "interval must be one of 1m, 5m, 15m, 1h, 6h, 1d."}`; the same `start`, `end` and `block_id` errors as `GET /api/logs`.
+- Search failures, partial or timed-out results, and buckets whose level counts don't add up to their line count use `500 {"detail": "Internal Server Error"}`, never a partial or empty histogram.
 
 **`GET /api/anomalies`** (#63)
 
