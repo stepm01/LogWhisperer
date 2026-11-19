@@ -173,6 +173,8 @@ export interface AnomalyBlock {
   first_line: number
   last_line: number
   line_count: number
+  first_timestamp?: string | null
+  last_timestamp?: string | null
 }
 
 export interface AnomaliesResponse {

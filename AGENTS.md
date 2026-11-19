@@ -148,13 +148,15 @@ One document per `(file_id, block_id)`, written after an upload is scored. Docum
       "first_line": { "type": "integer" },
       "last_line":  { "type": "integer" },
       "line_count": { "type": "integer" },
-      "model":      { "type": "keyword" }
+      "model":      { "type": "keyword" },
+      "first_timestamp": { "type": "date" },
+      "last_timestamp":  { "type": "date" }
     }
   }
 }
 ```
 
-`score` is higher for more unusual blocks. `flagged` is the model's own verdict and is not always `score >= some cutoff` (the LSTM flags by rank). `first_line`/`last_line` are the `line_no` of the block's first and last line and `line_count` counts every line that mentions the block. `model` is the name of the model that scored it. A block is every distinct `block_ids` value found in the file; a block with no matched events is stored with `flagged: false`.
+`score` is higher for more unusual blocks. `flagged` is the model's own verdict and is not always `score >= some cutoff` (the LSTM flags by rank). `first_line`/`last_line` are the `line_no` of the block's first and last line and `line_count` counts every line that mentions the block. `model` is the name of the model that scored it. `first_timestamp`/`last_timestamp` are the `timestamp` of the block's lowest and highest `line_no` that has one (unparsed lines are skipped), in the same format as a log line's `timestamp`; they are left out when no line of the block has a time. Blocks stored before they existed have no such fields (re-upload the file to add them). A block is every distinct `block_ids` value found in the file; a block with no matched events is stored with `flagged: false`.
 
 ### Internal Python interfaces
 
@@ -167,7 +169,7 @@ One document per `(file_id, block_id)`, written after an upload is scored. Docum
   - `AnomalyModel`: `name: str` and `score(sequences: Sequence[Sequence[str]]) -> list[BlockScore]`. It takes the ordered event IDs of many blocks at once and returns one `BlockScore(score, flagged)` per block, so the LSTM (#61) can replace the baseline without changing the API.
   - `get_anomaly_model() -> AnomalyModel` loads the file at `MODEL_PATH` on first use (not at startup) and raises `AnomalyModelUnavailableError` if it is missing or doesn't match the parser's event IDs.
   - `score_blocks(lines: list[ParsedLine], model: AnomalyModel) -> list[BlockResult]` groups lines by `block_ids` and scores each block in one batch.
-  - `index_anomalies(file_id: str, blocks: list[BlockResult]) -> int` (returns the number indexed; creates the index with the mapping if missing)
+  - `index_anomalies(file_id: str, blocks: list[BlockResult]) -> int` (returns the number indexed; creates the index with the mapping if missing, or adds the two time fields to an index made without them). `BlockResult` also carries `first_timestamp` and `last_timestamp` (`datetime | None`).
 - `backend/app/search/anomalies`: `build_anomalies_query(file_id: str, flagged_only: bool = True) -> dict` is pure; `read_anomalies(file_id: str, page: int, page_size: int, flagged_only: bool = True) -> tuple[int, str, list[dict]]` returns the exact matching count, model name and stored block items from the `anomalies` index defined in #62. Retrieval owns and closes its client and never loads a scoring model.
 - `backend/app/ask`:
   - `get_file_context(file_id: str) -> FileContext` (line count, first and last timestamp, level counts)
@@ -245,13 +247,15 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 200 { "total": 146, "page": 1, "page_size": 50,
       "model": "lookup-rule-hdfs-v1",
       "items": [ { "block_id": "blk_-42", "score": 1.0, "flagged": true,
-                   "first_line": 3, "last_line": 9, "line_count": 4 } ] }
+                   "first_line": 3, "last_line": 9, "line_count": 4,
+                   "first_timestamp": "2008-11-09T20:36:10",
+                   "last_timestamp": "2008-11-09T20:36:30" } ] }
 ```
 
 The endpoint reads the stored `flagged` verdict, not a score threshold. Items are
 sorted by `score` descending, then `block_id` ascending so tied scores paginate
 consistently, including beyond OpenSearch's default 10,000-result window.
-`total` counts the matching blocks across all pages. `model` comes from all scored
+`first_timestamp` and `last_timestamp` are `null` for a block with no timestamped line and for blocks stored before these fields existed. `total` counts the matching blocks across all pages. `model` comes from all scored
 blocks in this file, so it is retained even when no blocks match `flagged_only`
 or the requested page is empty. Unknown files, files without scored blocks and a
 missing `anomalies` index return `total: 0`, `items: []` and `model: ""`.
