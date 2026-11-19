@@ -2,3 +2,9 @@ wandb>=0.31,<1
 huggingface_hub>=2.4,<3
 python-dotenv>=1.0,<2
 pytest>=8
+
+# Anomaly model training (#61): train.py, hdfs.py, deeplog.py
+torch>=2.15,<3          # the LSTM (docs/decisions.md, section 5)
+numpy>=2.4,<3
+PyYAML>=6.0,<7          # run configs
+pydantic>=2.9,<3        # needed by the app's HDFS parser, which hdfs.py reuses
