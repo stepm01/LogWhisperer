@@ -143,3 +143,18 @@ def test_a_failed_load_is_not_cached_so_adding_the_file_fixes_it(
 
     write_model_file(path)
     assert get_anomaly_model().name == "lookup-rule-test"
+
+
+def test_a_relative_model_path_is_read_from_the_repo_root_not_the_working_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    root = tmp_path / "repo"
+    (root / "models").mkdir(parents=True)
+    write_model_file(root / "models" / "baseline_lookup.json")
+    backend = root / "backend"  # where the README starts Uvicorn
+    backend.mkdir()
+    monkeypatch.setattr(model_module, "REPO_ROOT", root)
+    monkeypatch.delenv("MODEL_PATH", raising=False)  # the default is a relative path
+    monkeypatch.chdir(backend)
+
+    assert get_anomaly_model().name == "lookup-rule-test"

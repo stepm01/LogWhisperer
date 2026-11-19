@@ -8,7 +8,7 @@ from opensearchpy import OpenSearchException
 from pydantic import BaseModel
 
 from app.models import LogLine
-from app.search.queries import LogFilters, parse_time_filter
+from app.search.queries import LogFilters, parse_block_ids, parse_time_filter
 from app.search.retrieval import read_logs
 
 router = APIRouter()
@@ -39,14 +39,19 @@ def list_logs(
     level: Annotated[list[str] | None, Query()] = None,
     start: str | None = None,
     end: str | None = None,
+    block_id: Annotated[list[str] | None, Query()] = None,
 ) -> LogsResponse:
-    """Return a filtered log page; time bounds are inclusive and assumed UTC."""
+    """Return a filtered log page; time bounds are inclusive and assumed UTC.
+
+    Repeated block_id values keep lines that mention any of those blocks.
+    """
     try:
         filters = LogFilters(
             q=q,
             level=tuple(level or []),
             start=parse_time_filter(start, "start"),
             end=parse_time_filter(end, "end"),
+            block_ids=parse_block_ids(block_id),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

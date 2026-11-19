@@ -16,6 +16,8 @@ from typing import Protocol
 from app.parsing import EventMatcher
 
 DEFAULT_MODEL_PATH = "models/baseline_lookup.json"
+# backend/app/anomaly/model.py -> the repository root, where the exporter writes models/.
+REPO_ROOT = Path(__file__).resolve().parents[3]
 LOOKUP_RULE_TYPE = "lookup-rule"
 
 
@@ -104,9 +106,12 @@ def _load_model(path: str) -> AnomalyModel:
 def get_anomaly_model() -> AnomalyModel:
     """Load the model named by MODEL_PATH once; raise if it isn't there.
 
+    A relative path is read from the repo root, whatever the working directory.
+
     Loaded on first use, not at startup, so a missing file only affects uploads
     and not browsing or filtering. A failed load isn't cached, so adding the
     file fixes the next upload without a restart.
     """
-    path = os.environ.get("MODEL_PATH", DEFAULT_MODEL_PATH)
-    return _load_model(path)
+    path = Path(os.environ.get("MODEL_PATH", DEFAULT_MODEL_PATH))
+    # A relative path means "from the repository root", whatever directory the server started in.
+    return _load_model(str(path if path.is_absolute() else REPO_ROOT / path))
