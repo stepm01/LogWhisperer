@@ -103,6 +103,7 @@ unreadable. Unreadable answers, including impossible timestamps, count as
 wrong, as does an answer whose status isn't `answered`.
 
 **Cost** comes from token counts. The runner reads
-`usage: {"input_tokens", "output_tokens"}` from each `/api/ask` response and
+`usage: {"input_tokens", "output_tokens"}` from each `/api/ask` response (with
+`--direct`, from `generate_answer`'s token counts, query step included) and
 prices it with `PRICES` in `eval/run.py`. Without token counts, cost shows as
 unknown.
