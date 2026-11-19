@@ -47,12 +47,16 @@ services:
     environment:
       # Container-to-container, so the Compose service name resolves here.
       OPENSEARCH_URL: http://opensearch:9200
+      # Anomaly model file (#62). Not in Git: create it with
+      # `python training/export_lookup_model.py`. Uploads fail without it.
+      MODEL_PATH: /models/baseline_lookup.json
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       # Source only; Python packages live in site-packages, not /app, so the
       # mount can't shadow them.
       - ./backend:/app
+      - ./models:/models:ro
     depends_on:
       opensearch:
         # Wait for the health check above, not merely for the container to
