@@ -217,6 +217,12 @@ Each person owns **at least two** tasks per sprint that follow the [course sprin
   6. Open the PR from your own account, titled `<task-id>: <title>`. Within `docs/tasks/` it changes only your task file. Before merging, `git log --oneline --reverse origin/main..` must list the task spec commit first.
   7. After the merge: `git tag <task-id>-done <merge commit sha> && git push origin <task-id>-done`, then add the PR in the Repo Metrics app.
 - **Mistakes:** if the spec commit isn't first, or a tag is wrong, follow "Fixing mistakes" in the course specification, or ask a TA. Don't move a tag a teammate created.
+- **Submitting in Repo Metrics:** the app checks the PR, not the issue. Common failures and what to do:
+  - *"No task file was found in `docs/tasks/sprint-<N>/` in this PR."* The PR has no task file for that sprint. PRs made before we adopted this workflow (before Nov 18, 2026) have none and **can't be submitted**. Don't add a task file to an old or merged PR, and don't rewrite history to fake one. Instead, pick an unfinished task and do it through steps 1–7.
+  - The folder must match the sprint you submit for: `docs/tasks/sprint-3/` for Sprint 3, `docs/tasks/sprint-4/` for Sprint 4. To submit a task for a sprint that has already ended, write it in that sprint's folder and say so openly in its Description (date written, and that it is late). Never backdate.
+  - *"`<task-id>-done` tag on the merge commit"* fails: get the merge commit with `gh pr view <PR number> --json mergeCommit --jq .mergeCommit.oid`, then run step 7. Press **Re-check** in the app.
+  - The course also expects the PR to be **reviewed** before it is merged, even though the app doesn't check it. Get a teammate's approval first.
+  - Worked example: `docs/tasks/sprint-3/US-7-T-1.md` and PR #128, with the tags `US-7-T-1-base` and `US-7-T-1-done`.
 
 ## Rules for AI agents
 
