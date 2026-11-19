@@ -55,7 +55,7 @@ intentionally excluded from this set.
 
 ## Score the question box
 
-With the backend running (and `/api/ask` from #69 available):
+With the backend running:
 
 ```bash
 python -m eval.run --questions eval/questions_v1.jsonl
@@ -72,6 +72,25 @@ what the runner read from it, so you can check the verdict. Full details go to
 - `--api <url>`: a backend other than `http://localhost:8000`.
 - `--record "what changed" --who @you`: also add a row to `docs/results.md`.
 
+### Without the ask endpoint (`--direct`)
+
+To score without starting the backend, answer each question in this process
+with the same backend functions `/api/ask` calls (`get_file_context`,
+`generate_query`, `generate_answer`). It needs OpenSearch and
+`ANTHROPIC_API_KEY`, but no running backend:
+
+```bash
+pip install -r backend/requirements.txt
+docker compose up -d opensearch
+set -a && . ./.env && set +a   # ANTHROPIC_API_KEY, and LLM_MODEL if you change it
+python -m eval.run --direct
+```
+
+The runner checks the sample as above, then parses and indexes it itself the
+way `POST /api/logs/upload` does, under a new `file_id`. `--file-id <id>` reuses
+a copy that's already indexed. Without `ANTHROPIC_API_KEY` it stops before
+indexing anything. `--api` isn't used.
+
 **How answers are compared** (`eval/scoring.py`): by `answer_type`, never by
 string match. Counts take the first number that isn't a time, date, block ID,
 component or line citation ("two" counts as 2). Lists compare as sets of the
@@ -86,7 +105,8 @@ answers, including impossible timestamps, count as wrong, as does an answer
 whose status isn't `answered`.
 
 **Cost** comes from token counts. The runner reads
-`usage: {"input_tokens", "output_tokens"}` from each `/api/ask` response and
+`usage: {"input_tokens", "output_tokens"}` from each `/api/ask` response (with
+`--direct`, from `generate_answer`'s token counts, query step included) and
 prices it with `PRICES` in `eval/run.py`. Without token counts, cost shows as
 unknown.
 

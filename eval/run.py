@@ -6,12 +6,18 @@ Uploads the fixed demo sample (or uses ``--file-id``), sends every question to
 ``POST /api/ask``, checks each answer against the verified one by answer type
 (see eval/scoring.py), and prints accuracy, average time per answer and total
 cost. ``--record "what changed"`` also adds a row to docs/results.md.
+
+``--direct`` answers in this process instead, with the backend functions the
+ask endpoint uses (get_file_context, generate_query, generate_answer), so it
+needs OpenSearch and ANTHROPIC_API_KEY but no running backend (US-4-T-5).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -44,6 +50,13 @@ PRICES = {
 }
 
 Asker = Callable[[str], dict[str, Any]]
+NO_KEY = "--direct needs ANTHROPIC_API_KEY (see eval/README.md)."
+
+
+def _use_backend() -> None:
+    """Make backend/app importable, as training/hdfs.py does."""
+    if str(REPO_ROOT / "backend") not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT / "backend"))
 
 
 @dataclass
@@ -65,8 +78,8 @@ class Outcome:
 def question_cost(response: dict[str, Any]) -> float | None:
     """Cost of one answer from its token counts, or None if the response has none.
 
-    The proposed /api/ask contract (#69) doesn't include token counts yet; this
-    reads ``usage: {"input_tokens", "output_tokens"}`` when it does.
+    Reads ``usage: {"input_tokens", "output_tokens"}``, which /api/ask (#69) and
+    --direct both return.
     """
     usage = response.get("usage")
     prices = PRICES.get(response.get("model", ""))
@@ -239,6 +252,82 @@ def api_asker(api: str, file_id: str, timeout: float = 120) -> Asker:
     )
 
 
+# --- In-process answering (--direct) -------------------------------------------
+
+
+def index_sample(
+    sample: Path, indexer: Callable[[str, list], int] | None = None
+) -> str:
+    """Parse and index the sample as POST /api/logs/upload does; return its file_id.
+
+    Lines are numbered from 1 and decoded as UTF-8 with replacement, like the
+    upload endpoint. ``indexer`` defaults to the backend's ``index_lines``.
+    """
+    _use_backend()
+    from app.parsing import parse_line
+
+    if indexer is None:
+        from app.search import index_lines as indexer
+    with sample.open("rb") as lines:
+        parsed = [
+            parse_line(raw.decode("utf-8", errors="replace"), line_no)
+            for line_no, raw in enumerate(lines, start=1)
+        ]
+    file_id = uuid.uuid4().hex
+    indexer(file_id, parsed)
+    return file_id
+
+
+def direct_asker(
+    file_id: str,
+    llm_client: Any,
+    *,
+    context_reader: Callable[[str], Any] | None = None,
+    query_writer: Callable[..., Any] | None = None,
+    answerer: Callable[..., Any] | None = None,
+) -> Asker:
+    """Answer questions with the functions /api/ask calls, in this process.
+
+    The defaults are the backend's get_file_context, generate_query and
+    generate_answer; tests pass fakes. The file context is read once, on the
+    first question. Returns the response shape ``evaluate`` reads, with the
+    answer's token counts (query step included) under ``usage``.
+    """
+    if None in (context_reader, query_writer, answerer):
+        _use_backend()
+        from app.ask import generate_answer, generate_query, get_file_context
+
+        context_reader = context_reader or get_file_context
+        query_writer = query_writer or generate_query
+        answerer = answerer or generate_answer
+    context: list[Any] = []
+
+    def ask(question: str) -> dict[str, Any]:
+        if not context:
+            context.append(context_reader(file_id))
+        query = query_writer(question, file_id, context[0], llm_client)
+        answer = answerer(question, file_id, query, llm_client)
+        return {
+            "status": answer.status,
+            "answer": answer.answer,
+            "model": answer.model,
+            "usage": {
+                "input_tokens": answer.input_tokens,
+                "output_tokens": answer.output_tokens,
+            },
+        }
+
+    return ask
+
+
+def default_llm_client() -> Any:
+    """The backend's Anthropic client (reads ANTHROPIC_API_KEY)."""
+    _use_backend()
+    from app.ask import get_llm_client
+
+    return get_llm_client()
+
+
 # --- Command line --------------------------------------------------------------
 
 
@@ -251,6 +340,11 @@ def main(argv: list[str] | None = None) -> None:
         "--api", default="http://localhost:8000", help="backend base URL"
     )
     parser.add_argument("--file-id", help="an already uploaded copy of the demo sample")
+    parser.add_argument(
+        "--direct",
+        action="store_true",
+        help="answer in this process with the backend functions, without /api/ask",
+    )
     parser.add_argument("--sample", type=Path, default=DEFAULT_SAMPLE)
     parser.add_argument(
         "--record", metavar="WHAT_CHANGED", help="add a row to docs/results.md"
@@ -264,6 +358,9 @@ def main(argv: list[str] | None = None) -> None:
     if args.record and not args.who:
         parser.error("--record needs --who")
 
+    if args.direct and not os.environ.get("ANTHROPIC_API_KEY"):
+        raise SystemExit(NO_KEY)
+
     questions = load_questions(args.questions)
     file_id = args.file_id
     if not file_id:
@@ -271,10 +368,19 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(
                 f"{args.sample} isn't the fixed demo sample; see eval/README.md."
             )
-        file_id = upload_sample(args.api, args.sample)
-        print(f"uploaded {args.sample.name}: file_id {file_id}")
+        if args.direct:
+            file_id = index_sample(args.sample)
+            print(f"indexed {args.sample.name}: file_id {file_id}")
+        else:
+            file_id = upload_sample(args.api, args.sample)
+            print(f"uploaded {args.sample.name}: file_id {file_id}")
 
-    outcomes = evaluate(questions, api_asker(args.api, file_id))
+    asker = (
+        direct_asker(file_id, default_llm_client())
+        if args.direct
+        else api_asker(args.api, file_id)
+    )
+    outcomes = evaluate(questions, asker)
     summary = summarize(outcomes)
     models = sorted({o.model for o in outcomes if o.model})
     model = "+".join(models) or "unknown-model"
