@@ -6,24 +6,26 @@ Read this whole file before writing code. It is the source of truth for structur
 
 LogWhisperer is a web app that reads system logs, spots what went wrong, and answers questions about it in plain English. Users upload a log file, browse and filter it, see unusual activity flagged by a model we train, and ask questions that an LLM turns into OpenSearch queries, with the supporting log lines shown. It is a CSE 115A (UC Santa Cruz) team project run with Scrum: four two-week sprints, one release.
 
-## Where we are now: Sprint 3
+## Where we are now: Sprint 4
 
-**Sprint goal:** finish anomaly detection and question answering (Stories #3 and
-#4), then show errors and anomalies over time (Story #5). Selected evaluation
-work from Story #6 is assigned; the remaining scope needs a capacity decision.
+**Sprint goal:** ship the release (#155) by Sunday, November 29, with BGL logs
+working end to end (Story #8), and finish the Sprint 3 work carried over
+(Stories #5, #6 and #7). Story #10 (our fine-tuned model) is next. If we run
+short, cut Story #10 first, then Story #9 (`docs/decisions.md` §1).
 
-The team allocation is recorded in [planning issue #116](https://github.com/stepm01/LogWhisperer/issues/116).
-Read [the Sprint 3 kickoff guide](docs/sprint-3-kickoff.md) for dependencies,
-review handoffs, current integration status and contract decisions still pending.
-Sprint dates remain unset. Estimates are planning allowances, not time spent.
+Stanley is Scrum Master. Planning and decisions are in
+[#137](https://github.com/stepm01/LogWhisperer/issues/137). Read
+[the Sprint 4 plan](docs/sprint-4-plan.md) for who waits on whom and what each
+person can start without waiting, and [the Scrum notes](docs/sprint-4-scrum.md)
+for stand-ups and the burnup. Estimates are planning allowances, not time spent.
 
-| Person | GitHub | Sprint 3 work, in order |
+| Person | GitHub | Sprint 4 work, in order |
 |---|---|---|
-| Austin (Scrum Master) | @austinlien | #63 and #68 merged → #125 frontend tests (2 h) → #99 timeline → #100 range selection; #116 planning and #123 Scrum ongoing |
-| Gantamir | @Gantaaa | #62 scoring merged → #69 ask API → #115 LLM settings → #113 real anomaly UI → #98 anomaly timestamps → #114 evaluation/scripts CI |
-| Stanley | @stanleys12 | #61, #87 and #104 merged; #65 anomaly tests → #70 first evaluation |
-| Andre | @Andre-831 | #87 merged; #71 ask UI and #72 ask tests → #108 summary endpoint → #101 timeline tests and speed check; dependent frontend work needs #125 |
-| Stepan (Product Owner) | @stepm01 | Coordinate PR #91 scoring fixes → #97 histogram API → #102 verified questions 31–65; clarify #103 |
+| Gantamir | @Gantaaa | #143 flagged count per bucket → #139 BGL data → #115 LLM settings → #114 eval/scripts CI → #145 score BGL uploads → #152 serve our model |
+| Austin | @austinlien | #99 timeline chart → #100 drag to filter → #142 BGL event matching → #153 model toggle → #155 release |
+| Andre | @Andre-831 | #140 BGL spike → #141 BGL parser → #126 a block's lines → #109 Explain this block → #101 timeline tests |
+| Stanley (Scrum Master) | @stanleys12 | #137 planning, #138 Scrum → #150 training pairs → #146 BGL screens → #154 model comparison |
+| Stepan (Product Owner) | @stepm01 | #105 accuracy page → #144 BGL detector → #151 fine-tune |
 
 **Issue names** follow one pattern: `Sprint N · Type – Title`.
 
@@ -32,13 +34,12 @@ Sprint dates remain unset. Estimates are planning allowances, not time spent.
 - **Setup N** / **Setup N.M**: project infrastructure (Setup 1.2 is part of Setup 1)
 - **Spike N**: time-boxed research
 
-Work only on the confirmed allocation above. **#103** stays pending and unassigned
-until the Product Owner clarifies its answer-status examples and capacity is
-confirmed. **#105–#107 and #109–#112** remain outside the committed allocation,
-including the accuracy page, final accuracy run, remaining summaries and model
-switching. #108 is the accepted exception assigned to Andre. Keep parent stories
-open until their acceptance criteria pass. Sprint 1 and Sprint 2 kickoff guides
-are historical; use this guide and #116 for current assignments.
+Work only on the allocation above. Story #9 (#147–#149) has no owner until
+planning decides; #111 and #112 are outside Sprint 4. Don't wait on a teammate's
+merge: build against the agreed contract with a mock, a fake or Loghub's
+`BGL_2k` sample, as the plan describes. Keep parent stories open until their
+acceptance criteria pass. Earlier sprints' kickoff guides are historical; use
+this guide and #137 for current assignments.
 
 ## Repository layout
 

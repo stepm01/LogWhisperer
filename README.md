@@ -89,6 +89,8 @@ We follow Scrum, as taught in CSE 115A:
 | 3 | Charts over time, accuracy reporting, root-cause summaries | #5, #6, #7 |
 | 4 | Second log format, custom charts, fine-tuned model | #8, #9, #10 |
 
+Sprint 4 is the current sprint and ends with the release on November 29, 2026. Its plan is in [docs/sprint-4-plan.md](docs/sprint-4-plan.md). If time runs short, Story #10 is cut first, then Story #9.
+
 **Out of scope for this release:** live streaming logs, user accounts, alerting.
 
 ## Tech stack
