@@ -1,6 +1,7 @@
 """Paginated anomaly scores for the Unusual blocks panel (#63)."""
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -22,6 +23,8 @@ class AnomalyBlock(BaseModel):
     first_line: int
     last_line: int
     line_count: int
+    first_timestamp: datetime | None = None  # None for blocks without a time or stored earlier
+    last_timestamp: datetime | None = None
 
 
 class AnomaliesResponse(BaseModel):

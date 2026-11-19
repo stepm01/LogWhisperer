@@ -8,7 +8,16 @@ from app.search.client import get_client
 
 INDEX_NAME = "anomalies"
 RESULT_WINDOW = 10_000
-ITEM_FIELDS = ["block_id", "score", "flagged", "first_line", "last_line", "line_count"]
+ITEM_FIELDS = [
+    "block_id",
+    "score",
+    "flagged",
+    "first_line",
+    "last_line",
+    "line_count",
+    "first_timestamp",
+    "last_timestamp",
+]
 
 
 def build_anomalies_query(file_id: str, flagged_only: bool = True) -> dict[str, Any]:

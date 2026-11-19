@@ -53,6 +53,8 @@ def test_creates_the_agreed_mapping_and_stores_one_document_per_block(
                 "last_line": {"type": "integer"},
                 "line_count": {"type": "integer"},
                 "model": {"type": "keyword"},
+                "first_timestamp": {"type": "date"},
+                "last_timestamp": {"type": "date"},
             }
         }
     }
@@ -77,6 +79,7 @@ def test_an_existing_index_is_not_recreated_and_large_uploads_are_batched(
 ) -> None:
     transport.side_effect = [
         True,
+        ACKNOWLEDGED,
         bulk_success(2000),
         bulk_success(1),
         REFRESHED,
@@ -87,6 +90,7 @@ def test_an_existing_index_is_not_recreated_and_large_uploads_are_batched(
 
     assert [call.args for call in transport.call_args_list] == [
         ("HEAD", "/anomalies"),
+        ("PUT", "/anomalies/_mapping"),
         ("POST", "/_bulk"),
         ("POST", "/_bulk"),
         ("POST", "/anomalies/_refresh"),
@@ -103,6 +107,7 @@ def test_losing_the_creation_race_is_fine(transport: Mock) -> None:
     transport.side_effect = [
         False,
         RequestError(400, "resource_already_exists_exception"),
+        ACKNOWLEDGED,
         bulk_success(1),
         REFRESHED,
     ]
@@ -122,7 +127,7 @@ def test_other_creation_errors_propagate_and_the_client_is_closed(transport: Moc
 
 def test_a_failed_bulk_item_is_an_error(transport: Mock) -> None:
     failed = {"errors": True, "items": [{"index": {"status": 400, "error": {"type": "x"}}}]}
-    transport.side_effect = [True, failed]
+    transport.side_effect = [True, ACKNOWLEDGED, failed]
 
     with pytest.raises((RuntimeError, BulkIndexError)):
         index_anomalies("file-a", [block()])
@@ -131,6 +136,7 @@ def test_a_failed_bulk_item_is_an_error(transport: Mock) -> None:
 def test_a_failed_refresh_is_an_error(transport: Mock) -> None:
     transport.side_effect = [
         True,
+        ACKNOWLEDGED,
         bulk_success(1),
         {"_shards": {"total": 1, "successful": 0, "failed": 1}},
     ]
