@@ -3,9 +3,9 @@
 Stanley is Scrum Master for Sprint 4. Process work is tracked in
 [#138](https://github.com/stepm01/LogWhisperer/issues/138); scope, contract and
 budget decisions go in the planning issue
-[#137](https://github.com/stepm01/LogWhisperer/issues/137). The plan, with who
-waits on whom and how to start without waiting, is in
-[sprint-4-plan.md](sprint-4-plan.md).
+[#137](https://github.com/stepm01/LogWhisperer/issues/137). Starter prompts,
+who waits on whom and how to start without waiting are in the
+[Sprint 4 kickoff guide](sprint-4-kickoff.md).
 
 Sprint 4 ends on **Sunday, November 29, 2026**. It is the last sprint, and it
 ends with the project's one release (#155).
@@ -30,7 +30,9 @@ on. This file gives templates; it doesn't record any meeting until one happens.
 2. Update the [project board](https://github.com/users/stepm01/projects/5):
    Sprint 4 → In progress → In review → Done. Draft PRs stay In progress.
    Put the `blocked` label on stuck issues and write what unblocks them.
-3. Record scope changes in #137 before changing the burnup scope.
+3. Record scope changes in #137 before changing the burnup scope. Committed
+   issues belong to the **Sprint 4** milestone; an issue added to scope moves
+   there too.
 4. Add a row to [sprint-4-burnup.csv](sprint-4-burnup.csv) from what GitHub
    shows at that moment.
 

@@ -15,8 +15,9 @@ short, cut Story #10 first, then Story #9 (`docs/decisions.md` §1).
 
 Stanley is Scrum Master. Planning and decisions are in
 [#137](https://github.com/stepm01/LogWhisperer/issues/137). Read
-[the Sprint 4 plan](docs/sprint-4-plan.md) for who waits on whom and what each
-person can start without waiting, and [the Scrum notes](docs/sprint-4-scrum.md)
+[the Sprint 4 kickoff guide](docs/sprint-4-kickoff.md) for starter prompts, who
+waits on whom and what each person can start without waiting, and
+[the Scrum notes](docs/sprint-4-scrum.md)
 for stand-ups and the burnup. Estimates are planning allowances, not time spent.
 
 | Person | GitHub | Sprint 4 work, in order |
