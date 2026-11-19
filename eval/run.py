@@ -78,8 +78,8 @@ class Outcome:
 def question_cost(response: dict[str, Any]) -> float | None:
     """Cost of one answer from its token counts, or None if the response has none.
 
-    The proposed /api/ask contract (#69) doesn't include token counts yet; this
-    reads ``usage: {"input_tokens", "output_tokens"}`` when it does.
+    Reads ``usage: {"input_tokens", "output_tokens"}``, which /api/ask (#69) and
+    --direct both return.
     """
     usage = response.get("usage")
     prices = PRICES.get(response.get("model", ""))
@@ -286,7 +286,7 @@ def direct_asker(
     query_writer: Callable[..., Any] | None = None,
     answerer: Callable[..., Any] | None = None,
 ) -> Asker:
-    """Answer questions with the functions /api/ask will call, in this process.
+    """Answer questions with the functions /api/ask calls, in this process.
 
     The defaults are the backend's get_file_context, generate_query and
     generate_answer; tests pass fakes. The file context is read once, on the

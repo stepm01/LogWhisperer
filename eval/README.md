@@ -55,7 +55,7 @@ intentionally excluded from this set.
 
 ## Score the question box
 
-With the backend running (and `/api/ask` from #69 available):
+With the backend running:
 
 ```bash
 python -m eval.run --questions eval/questions_v1.jsonl
@@ -74,8 +74,8 @@ what the runner read from it, so you can check the verdict. Full details go to
 
 ### Without the ask endpoint (`--direct`)
 
-Until `/api/ask` exists (#69), score the question box in this process with the
-same backend functions the endpoint will call (`get_file_context`,
+To score without starting the backend, answer each question in this process
+with the same backend functions `/api/ask` calls (`get_file_context`,
 `generate_query`, `generate_answer`). It needs OpenSearch and
 `ANTHROPIC_API_KEY`, but no running backend:
 
