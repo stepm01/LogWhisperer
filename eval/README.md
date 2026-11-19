@@ -52,3 +52,26 @@ backend/.venv/bin/ruff check eval
 
 The five exact example questions embedded in the #67 query-agent prompt are
 intentionally excluded from this set.
+
+## Accuracy report
+
+After a question run (`python -m eval.run`), put the question box's accuracy
+next to the anomaly detector's scores:
+
+```bash
+python -m eval.report
+```
+
+It reads the newest details file in `data/processed/eval/` (or `--run <file>`)
+and the detector's test scores on `hdfs_v1` and `hdfs_v2` from the run tables
+in `docs/results.md`, and then:
+
+- prints them in one table;
+- fills in the "Current models used by the app" table in `docs/results.md`,
+  keeping its "Chosen because" column;
+- writes `eval/results/latest_report.json` for the Accuracy page (format in
+  AGENTS.md).
+
+`--detector deeplog` reports the DeepLog LSTM instead of the lookup rule the
+app uses. The report makes no API calls, so it's free to run. Commit the two
+changed files when the numbers should be shared.

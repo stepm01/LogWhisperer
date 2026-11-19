@@ -104,7 +104,7 @@ We follow Scrum, as taught in CSE 115A:
 
 ## Getting started
 
-You need [Docker Desktop](https://docs.docker.com/desktop/) (or Docker Engine with the Compose plugin). Nothing else: Python and Node run inside the containers.
+You need [Docker Desktop](https://docs.docker.com/desktop/) (or Docker Engine with the Compose plugin). Python and Node run inside the containers. Uploading a log also needs the anomaly model file (see below); browsing and filtering work without it.
 
 ```bash
 git clone https://github.com/stepm01/LogWhisperer.git
@@ -140,6 +140,23 @@ docker compose build        # rebuild after changing a dependency
 **After adding a dependency** to `backend/requirements.txt` or `frontend/package.json`, run `docker compose build` — dependencies are installed into the image, not the bind mount.
 
 **Ports 5173, 8000 or 9200 already in use?** Stop whatever is holding them, or change the host side of the mapping in `docker-compose.yml` (the `"127.0.0.1:8000:8000"` form is `host:container`, so edit the first number only).
+
+### Create the anomaly model (needed before your first upload)
+
+Uploads score every block for unusual activity, using a small model file that is not in Git (`models/` is git-ignored). Without it, `POST /api/logs/upload` returns `500 "The anomaly model is not available."`. The file is built from the HDFS dataset on your machine, once. Run this on the host (not in Docker), from the repository root, with Python 3.11+:
+
+```bash
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -r training/requirements.txt -r spikes/17-baseline-model/requirements.txt
+```
+
+Then download `HDFS_v1.zip` from [Loghub on Zenodo](https://zenodo.org/records/8196385) (about 1.5 GB) and unzip it into `data/raw/HDFS_v1/`, so that `data/raw/HDFS_v1/HDFS.log` and `data/raw/HDFS_v1/preprocessed/anomaly_label.csv` exist. Then:
+
+```bash
+python training/export_lookup_model.py   # writes models/baseline_lookup.json (a few minutes the first time)
+```
+
+Docker Compose mounts `./models` into the backend, so no restart is needed: the next upload loads the file. Without Docker, a relative `MODEL_PATH` is read from the repository root, so the default works from any directory; set an absolute path to use another file.
 
 ### Running without Docker
 
