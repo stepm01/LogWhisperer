@@ -304,3 +304,23 @@ def test_numbers_with_commas_and_component_dots_stay_in_one_clause() -> None:
 def test_impossible_hdfs_time_is_unreadable(text: str) -> None:
     assert extract_time(text) is None
     assert is_correct("time", "2008-11-11T10:14:18", text) == (False, None)
+
+
+def test_US_4_T_8_multi_number_citations_are_not_list_items() -> None:
+    """The q018 answer from the first live run was right; its citations aren't PIDs."""
+    answer = (
+        "Seven WARN lines from dfs.FSNamesystem matched, one each from PIDs 26, 27, "
+        "28, 31, 33, 34, and 35 (lines 7492, 8790, 13081, 33936, 56040, 61412, 94735)."
+    )
+    expected = ["26", "27", "28", "31", "33", "34", "35"]
+    assert extract_items(answer, expected) == set(expected)
+    assert is_correct("list", expected, answer)[0]
+
+
+@pytest.mark.parametrize(
+    "citation",
+    ["lines 7492, 8790, 13081 and 33936", "lines 1,061 and 2,000", "lines 12-40"],
+)
+def test_US_4_T_8_whole_citations_are_removed_before_reading_numbers(citation) -> None:
+    assert extract_items(f"PIDs 26 and 27 ({citation}).", ["26", "27"]) == {"26", "27"}
+    assert extract_count(f"There are 5 matching lines ({citation}).") == 5

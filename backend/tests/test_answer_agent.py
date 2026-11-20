@@ -66,6 +66,16 @@ def search_result(total=3, numbers=(), **overrides) -> dict:
     }
 
 
+def example_buckets(name: str, *buckets: tuple) -> dict:
+    """A terms aggregation result whose buckets each carry one top_hits example line."""
+    return {name: {"buckets": [
+        {"key": key, "doc_count": 1, "example": {"hits": {"hits": [
+            {"_source": line(number).model_dump(mode="json")}
+        ]}}}
+        for key, number in buckets
+    ]}}
+
+
 class FakeLLM:
     def __init__(self, sentences=None, *, stop_reason="end_turn", missing=False, error=None):
         self.messages = SimpleNamespace(parse=Mock(side_effect=error))
@@ -138,8 +148,8 @@ def test_prompt_contains_only_bounded_results_and_the_question() -> None:
     assert [item["line_no"] for item in payload["evidence"]] == [12, 40]
     assert all("file_id" not in item for item in payload["evidence"])
     assert set(payload) == {
-        "question", "answer_type", "total_matches", "aggregations",
-        "evidence_is_sample", "evidence",
+        "question", "answer_type", "total_matches", "aggregations", "search",
+        "aggregation_examples", "evidence_is_sample", "evidence",
     }
 
 
@@ -177,7 +187,11 @@ def test_aggregation_keeps_computed_results_and_fetches_evidence_without_repeati
     query = query_result("aggregation", {"size": 0, "aggs": {
         "components": {"terms": {"field": "component"}},
     }})
-    search = FakeSearch(search_result(aggregations=aggs), search_result(numbers=[12]))
+    search = FakeSearch(
+        search_result(aggregations=aggs),
+        search_result(numbers=[12]),
+        search_result(aggregations=example_buckets("components", ("dfs.DataNode", 12))),
+    )
     llm = FakeLLM()
 
     assert answer(query, search, llm).status == "answered"
@@ -435,3 +449,145 @@ def test_empty_question_is_rejected_before_any_io(monkeypatch) -> None:
         generate_answer("   ", FILE_ID, query_result(), llm)
     factory.assert_not_called()
     llm.messages.parse.assert_not_called()
+
+
+# US-4-T-8: answers from totals and aggregations cite lines that show them.
+
+LAST = "2008-11-11T11:13:45.000Z"
+
+
+def max_query(kind="max") -> QueryResult:
+    return query_result("aggregation", {"size": 0, "aggs": {
+        "edge": {kind: {"field": "timestamp"}},
+    }})
+
+
+def edge_result(value=1226402025000.0) -> dict:
+    return search_result(100, aggregations={
+        "edge": {"value": value, **({"value_as_string": LAST} if value else {})},
+    })
+
+
+@pytest.mark.parametrize(("kind", "order"), [("max", "desc"), ("min", "asc")])
+def test_US_4_T_8_max_or_min_evidence_starts_with_the_line_holding_the_value(
+    kind, order
+) -> None:
+    search = FakeSearch(
+        edge_result(), search_result(100, range(1, 21)), search_result(100, [99])
+    )
+    llm = FakeLLM([AnswerSentence(text=f"The edge line is at {LAST}", line_nos=[99])])
+    query = max_query(kind)
+
+    result = answer(query, search, llm)
+
+    assert result.status == "answered"
+    assert result.answer.endswith("(lines 99).")
+    assert [item.line_no for item in result.lines] == [99, *range(1, 20)]
+    supporting = search.search.call_args_list[2].kwargs
+    assert supporting["body"]["query"] == query.body["query"]
+    assert supporting["body"]["size"] == 1
+    assert supporting["body"]["sort"] == [{"timestamp": order}, {"line_no": "asc"}]
+    assert "aggs" not in supporting["body"]
+    assert supporting["allow_partial_search_results"] is False
+
+
+def test_US_4_T_8_terms_evidence_has_one_example_line_per_bucket_from_one_search() -> None:
+    aggs = {"top": {"buckets": [
+        {"key": "blk_a", "doc_count": 9}, {"key": "blk_b", "doc_count": 4},
+    ]}}
+    query = query_result("aggregation", {"size": 0, "aggs": {
+        "top": {"terms": {"field": "block_ids", "size": 2}},
+    }})
+    search = FakeSearch(
+        search_result(13, aggregations=aggs),
+        search_result(13, [1, 2]),
+        search_result(13, aggregations=example_buckets("top", ("blk_a", 50), ("blk_b", 60))),
+    )
+    llm = FakeLLM([AnswerSentence(text="Block blk_b had 4 lines", line_nos=[60])])
+
+    result = answer(query, search, llm)
+
+    assert result.status == "answered"
+    assert result.answer == "Block blk_b had 4 lines (lines 60)."
+    assert [item.line_no for item in result.lines] == [50, 60, 1, 2]
+    assert search.search.call_count == 3
+    body = search.search.call_args_list[2].kwargs["body"]
+    assert body["query"] == query.body["query"]
+    assert body["size"] == 0
+    assert body["aggs"] == {"top": {
+        "terms": {"field": "block_ids", "size": 2},
+        "aggs": {"example": {"top_hits": {"size": 1, "sort": [{"line_no": "asc"}]}}},
+    }}
+
+
+def test_US_4_T_8_supporting_and_first_lines_are_deduplicated_and_bounded() -> None:
+    search = FakeSearch(
+        edge_result(), search_result(100, range(1, 21)), search_result(100, [5])
+    )
+
+    result = answer(max_query(), search, FakeLLM())
+
+    numbers = [item.line_no for item in result.lines]
+    assert numbers == [5, 1, 2, 3, 4, *range(6, 21)]
+    assert len(numbers) == MAX_EVIDENCE_LINES
+
+
+def test_US_4_T_8_supporting_line_from_another_file_never_reaches_the_model() -> None:
+    other = search_result(100)
+    other["hits"]["hits"] = [{"_source": line(99, file_id="file-b").model_dump(mode="json")}]
+    llm = FakeLLM()
+
+    with pytest.raises(RuntimeError, match="another file"):
+        answer(max_query(), FakeSearch(edge_result(), search_result(100, [1]), other), llm)
+    llm.messages.parse.assert_not_called()
+
+
+def test_US_4_T_8_model_gets_the_search_shape_and_aggregation_examples() -> None:
+    search = FakeSearch(
+        edge_result(), search_result(100, range(1, 21)), search_result(100, [99])
+    )
+    llm = FakeLLM([AnswerSentence(text=f"The last line is at {LAST}", line_nos=[99])])
+
+    answer(max_query(), search, llm)
+
+    call = llm.messages.parse.call_args.kwargs
+    payload = json.loads(call["messages"][0]["content"])
+    assert payload["search"] == {
+        "size": 0, "sort": None, "aggs": {"edge": {"max": {"field": "timestamp"}}},
+    }
+    assert payload["aggregation_examples"] == [
+        {"aggregation": "edge", "value": LAST, "line_no": 99},
+    ]
+    system = call["system"]
+    assert "answer the question directly" in system
+    assert "never put line numbers or citations in the" in system
+    assert "do not mention searches, samples, evidence" in system
+
+
+def test_US_4_T_8_uncited_answers_are_still_rejected() -> None:
+    search = FakeSearch(
+        edge_result(), search_result(100, range(1, 21)), search_result(100, [99])
+    )
+    llm = FakeLLM([AnswerSentence(text=f"The last line is at {LAST}", line_nos=[])])
+
+    result = answer(max_query(), search, llm)
+
+    assert (result.status, result.answer) == ("no_match", UNKNOWN_ANSWER)
+
+
+def test_US_4_T_8_queries_without_usable_aggregations_search_as_before() -> None:
+    count = FakeSearch(search_result(), search_result(numbers=[12, 40]))
+    answer(search=count)
+    assert count.search.call_count == 2
+
+    lines = FakeSearch(search_result(1, [7]))
+    answer(query_result("lines", {"size": 1, "sort": [{"timestamp": "desc"}]}), lines,
+           FakeLLM([AnswerSentence(text="The latest warning", line_nos=[7])]))
+    assert lines.search.call_count == 1
+
+    empty_max = FakeSearch(edge_result(value=None), search_result(100, [1]))
+    llm = FakeLLM([AnswerSentence(text="A matching line", line_nos=[1])])
+    assert answer(max_query(), empty_max, llm).status == "answered"
+    assert empty_max.search.call_count == 2
+    payload = json.loads(llm.messages.parse.call_args.kwargs["messages"][0]["content"])
+    assert payload["aggregation_examples"] == []
