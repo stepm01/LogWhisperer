@@ -184,17 +184,55 @@ export interface LogsQuery {
   block_id?: string[]
 }
 
-/** GET /api/logs: one page of a file's lines, sorted by line_no. Filters combine with AND. */
-export function getLogs(query: LogsQuery, signal?: AbortSignal): Promise<LogsResponse> {
+/** Shared filters for the table and timeline. */
+function logFilterParams(query: HistogramQuery): URLSearchParams {
   const params = new URLSearchParams({ file_id: query.file_id })
-  if (query.page !== undefined) params.set('page', String(query.page))
-  if (query.page_size !== undefined) params.set('page_size', String(query.page_size))
   if (query.q) params.set('q', query.q)
   for (const level of query.level ?? []) params.append('level', level)
   if (query.start) params.set('start', query.start)
   if (query.end) params.set('end', query.end)
   for (const blockId of query.block_id ?? []) params.append('block_id', blockId)
+  return params
+}
+
+/** GET /api/logs: one page of a file's lines, sorted by line_no. Filters combine with AND. */
+export function getLogs(query: LogsQuery, signal?: AbortSignal): Promise<LogsResponse> {
+  const params = logFilterParams(query)
+  if (query.page !== undefined) params.set('page', String(query.page))
+  if (query.page_size !== undefined) params.set('page_size', String(query.page_size))
   return request<LogsResponse>(`/api/logs?${params}`, { signal })
+}
+
+export type HistogramInterval = '1m' | '5m' | '15m' | '1h' | '6h' | '1d'
+
+export interface HistogramBucket {
+  /** UTC bucket start, as an ISO 8601 date-time. */
+  start: string
+  total: number
+  levels: Record<string, number>
+  /** Proposed in #143. Absence means unavailable on the current backend. */
+  flagged?: number
+}
+
+export interface HistogramResponse {
+  interval: HistogramInterval
+  buckets: HistogramBucket[]
+}
+
+export type HistogramQuery = Omit<LogsQuery, 'page' | 'page_size'> & { interval?: HistogramInterval }
+
+/** Explicit sample data for #99 while #143's flagged-count contract is pending. */
+export const MOCK_HISTOGRAM = import.meta.env.VITE_MOCK_HISTOGRAM === 'true'
+
+/** GET /api/logs/histogram: all matching time buckets, independent of pagination. */
+export async function getHistogram(query: HistogramQuery, signal?: AbortSignal): Promise<HistogramResponse> {
+  if (MOCK_HISTOGRAM) {
+    const { mockHistogram } = await import('./mocks/mockHistogram')
+    return mockHistogram(query, signal)
+  }
+  const params = logFilterParams(query)
+  if (query.interval) params.set('interval', query.interval)
+  return request<HistogramResponse>(`/api/logs/histogram?${params}`, { signal })
 }
 
 /** One scored block from GET /api/anomalies (proposed in #63). Higher scores are more unusual. */
