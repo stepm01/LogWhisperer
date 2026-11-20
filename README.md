@@ -89,6 +89,8 @@ We follow Scrum, as taught in CSE 115A:
 | 3 | Charts over time, accuracy reporting, root-cause summaries | #5, #6, #7 |
 | 4 | Second log format, custom charts, fine-tuned model | #8, #9, #10 |
 
+Sprint 4 is the current sprint and ends with the release on November 29, 2026. Its kickoff guide, with the plan and starter prompts, is in [docs/sprint-4-kickoff.md](docs/sprint-4-kickoff.md). If time runs short, Story #10 is cut first, then Story #9.
+
 **Out of scope for this release:** live streaming logs, user accounts, alerting.
 
 ## Tech stack
@@ -178,8 +180,7 @@ cd frontend && npm ci && npm run dev
 3. Open a pull request, fill in the template, and get one teammate's review.
 4. Merge only when CI passes and the Definition of Done is checked.
 
-**Read [`AGENTS.md`](AGENTS.md) before you start.** It has the folder layout, data schemas, API contract and team rules. AI coding agents read it automatically. Current assignments, dependencies and contract decisions: [`docs/sprint-3-kickoff.md`](docs/sprint-3-kickoff.md). Earlier starter prompts remain in the Sprint 1 and Sprint 2 kickoff guides.
+**Read [`AGENTS.md`](AGENTS.md) before you start.** It has the folder layout, data schemas, API contract and team rules. AI coding agents read it automatically. Current assignments, dependencies and contract decisions: [`docs/sprint-4-kickoff.md`](docs/sprint-4-kickoff.md). Earlier starter prompts remain in the Sprint 1–3 kickoff guides.
 
-Sprint 3 also has [shared and personal agent prompts](docs/sprint-3-kickoff.md#starter-prompts),
-[Scrum notes and burnup tracking](docs/sprint-3-scrum.md), and an
-[audit of the earlier-sprint materials](docs/sprint-3-preparation.md).
+Sprint 4 has [shared and personal agent prompts](docs/sprint-4-kickoff.md#starter-prompts)
+and [Scrum notes and burnup tracking](docs/sprint-4-scrum.md).
