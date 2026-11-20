@@ -60,12 +60,14 @@ jobs:
           cache-dependency-path: |
             training/requirements.txt
             spikes/17-baseline-model/requirements.txt
+            backend/requirements.txt
 
       # The spike's file pins numpy, pandas, scikit-learn, pydantic, pytest and
       # ruff, which the split and baseline code import (hdfs_v2.py reaches the
-      # backend parser, which needs pydantic).
+      # backend parser, which needs pydantic). pairs.py (#150) reuses the app's
+      # prompt and guard, which import the backend's anthropic and opensearch-py.
       - name: Install dependencies
-        run: pip install -r training/requirements.txt -r spikes/17-baseline-model/requirements.txt
+        run: pip install -r training/requirements.txt -r spikes/17-baseline-model/requirements.txt -r backend/requirements.txt
 
       # training/ has no ruff config of its own, so reuse the backend's.
       - name: Lint

@@ -76,6 +76,26 @@ training/.venv/bin/python training/train.py --config training/configs/deeplog_hd
 - **No keys yet?** It still runs: W&B logs offline (sync later with `wandb sync`), and the upload is skipped.
 - Code: `train.py` (the run), `hdfs.py` (data and splits), `deeplog.py` (the model). Tests: `training/.venv/bin/pytest training/tests`.
 
+## Training pairs for our question model (#150)
+
+Story 10 fine-tunes a small open model to write the OpenSearch queries that the API model writes today (#151). No public set of question → query pairs exists for these logs, so `training/pairs.py` builds and checks them:
+
+```bash
+pip install -r backend/requirements.txt   # the script reuses the app's prompt, guard and parser
+docker compose up -d opensearch
+python training/pairs.py                  # writes training/pairs/
+```
+
+- **Where pairs come from:** hand-written question templates (counts, lists of lines, breakdowns, and questions the logs can't answer), filled with values from `data/samples/hdfs_demo.log`. Each template has five phrasings.
+- **How they're checked:**
+  - Each answer comes from scanning the sample directly, never from OpenSearch or a model.
+  - Each query must pass the app's `guard_query`. It's then run on OpenSearch against the indexed sample, and the pair is kept only if the result matches the scan.
+  - The indexed copy is deleted afterwards.
+- **What's left out:** anything that repeats the evaluation set (`eval/questions_v*.jsonl`) or a prompt example: the same words, the same answer, the same block or the same query. Otherwise #154's comparison would be inflated. `report.json` lists every excluded or dropped pair and why.
+- **Format:** one JSON line per pair. `messages` holds the app's system prompt, the same user message the app sends, and the target answer, which has the fields of `GeneratedQuery`. Each template's last phrasing goes to `validation.jsonl` and the rest to `train.jsonl`, so validation uses wording the model hasn't seen.
+- **Same sample, same files:** rerunning gives byte-identical pair files. The command stops with exit code 1 and writes nothing if the sample's SHA-256 is wrong, OpenSearch can't be reached, or fewer than 100 pairs are verified.
+- **Not yet:** more pairs written by the API model and checked the same way (decision §6). That waits for the fine-tuning budget cap (#137).
+
 ## FAQ
 
 ### Do we train on top of each other's models?

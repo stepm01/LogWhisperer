@@ -1,0 +1,214 @@
+{
+  "sample_sha256": "f214240dec34a90d3c7ccc130491c8ee745c4a1bfd16a18cf147a377fb9ef2c4",
+  "file_id": "d42c540f72c441cdbb365258c99a58af",
+  "built": 195,
+  "excluded": 35,
+  "dropped": 0,
+  "kept": 160,
+  "train": 128,
+  "validation": 32,
+  "by_answer_type": {
+    "aggregation": {
+      "built": 65,
+      "excluded": 10,
+      "dropped": 0,
+      "kept": 55
+    },
+    "count": {
+      "built": 85,
+      "excluded": 25,
+      "dropped": 0,
+      "kept": 60
+    },
+    "lines": {
+      "built": 30,
+      "excluded": 0,
+      "dropped": 0,
+      "kept": 30
+    },
+    "unsupported": {
+      "built": 15,
+      "excluded": 0,
+      "dropped": 0,
+      "kept": 15
+    }
+  },
+  "excluded_pairs": [
+    {
+      "id": "count_block_level-0-WARN-blk_-3762828979472110351",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_block_level-0-WARN-blk_-5324208163845237350",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_block_level-1-WARN-blk_-3762828979472110351",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_block_level-1-WARN-blk_-5324208163845237350",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_block_level-2-WARN-blk_-3762828979472110351",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_block_level-2-WARN-blk_-5324208163845237350",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_block_level-3-WARN-blk_-3762828979472110351",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_block_level-3-WARN-blk_-5324208163845237350",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_block_level-4-WARN-blk_-3762828979472110351",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_block_level-4-WARN-blk_-5324208163845237350",
+      "rule": "same answer",
+      "matched": "q008"
+    },
+    {
+      "id": "count_level_component-0-INFO-dfs.DataBlockScanner",
+      "rule": "same answer",
+      "matched": "q006"
+    },
+    {
+      "id": "count_level_component-1-INFO-dfs.DataBlockScanner",
+      "rule": "same answer",
+      "matched": "q006"
+    },
+    {
+      "id": "count_level_component-2-INFO-dfs.DataBlockScanner",
+      "rule": "same answer",
+      "matched": "q006"
+    },
+    {
+      "id": "count_level_component-3-INFO-dfs.DataBlockScanner",
+      "rule": "same answer",
+      "matched": "q006"
+    },
+    {
+      "id": "count_level_component-4-INFO-dfs.DataBlockScanner",
+      "rule": "same answer",
+      "matched": "q006"
+    },
+    {
+      "id": "count_phrase-0-Interrupted",
+      "rule": "same answer",
+      "matched": "q003"
+    },
+    {
+      "id": "count_phrase-0-Starting thread to transfer block",
+      "rule": "same answer",
+      "matched": "q044"
+    },
+    {
+      "id": "count_phrase-1-Interrupted",
+      "rule": "same answer",
+      "matched": "q003"
+    },
+    {
+      "id": "count_phrase-1-Starting thread to transfer block",
+      "rule": "same answer",
+      "matched": "q044"
+    },
+    {
+      "id": "count_phrase-2-Interrupted",
+      "rule": "same answer",
+      "matched": "q003"
+    },
+    {
+      "id": "count_phrase-2-Starting thread to transfer block",
+      "rule": "same answer",
+      "matched": "q044"
+    },
+    {
+      "id": "count_phrase-3-Interrupted",
+      "rule": "same answer",
+      "matched": "q003"
+    },
+    {
+      "id": "count_phrase-3-Starting thread to transfer block",
+      "rule": "same answer",
+      "matched": "q044"
+    },
+    {
+      "id": "count_phrase-4-Interrupted",
+      "rule": "same answer",
+      "matched": "q003"
+    },
+    {
+      "id": "count_phrase-4-Starting thread to transfer block",
+      "rule": "same answer",
+      "matched": "q044"
+    },
+    {
+      "id": "levels_of_component-0-dfs.DataNode$DataXceiver",
+      "rule": "same answer",
+      "matched": "q012"
+    },
+    {
+      "id": "levels_of_component-0-dfs.FSDataset",
+      "rule": "same answer",
+      "matched": "q012"
+    },
+    {
+      "id": "levels_of_component-1-dfs.DataNode$DataXceiver",
+      "rule": "same answer",
+      "matched": "q012"
+    },
+    {
+      "id": "levels_of_component-1-dfs.FSDataset",
+      "rule": "same answer",
+      "matched": "q012"
+    },
+    {
+      "id": "levels_of_component-2-dfs.DataNode$DataXceiver",
+      "rule": "same answer",
+      "matched": "q012"
+    },
+    {
+      "id": "levels_of_component-2-dfs.FSDataset",
+      "rule": "same answer",
+      "matched": "q012"
+    },
+    {
+      "id": "levels_of_component-3-dfs.DataNode$DataXceiver",
+      "rule": "same answer",
+      "matched": "q012"
+    },
+    {
+      "id": "levels_of_component-3-dfs.FSDataset",
+      "rule": "same answer",
+      "matched": "q012"
+    },
+    {
+      "id": "levels_of_component-4-dfs.DataNode$DataXceiver",
+      "rule": "same answer",
+      "matched": "q012"
+    },
+    {
+      "id": "levels_of_component-4-dfs.FSDataset",
+      "rule": "same answer",
+      "matched": "q012"
+    }
+  ],
+  "dropped_pairs": []
+}
