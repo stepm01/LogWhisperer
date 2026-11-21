@@ -71,6 +71,7 @@ export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
 export interface UploadResponse {
   file_id: string
   filename: string
+  format: 'hdfs' | 'bgl' | 'unknown'
   lines_total: number
   lines_parsed: number
   lines_unparsed: number

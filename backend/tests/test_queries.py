@@ -208,4 +208,10 @@ def test_malformed_block_id_has_the_contract_error(value: str) -> None:
     with pytest.raises(ValueError) as caught:
         parse_block_ids(["blk_1", value])
 
-    assert str(caught.value) == "block_id must look like blk_123."
+    assert str(caught.value) == "block_id must be an HDFS block or BGL node ID."
+
+
+def test_US_8_T_1_AC5_accepts_hdfs_and_bgl_unit_ids_together() -> None:
+    values = ["blk_-42", "bgl_node_R02-M1-N0-C:J12-U11"]
+
+    assert parse_block_ids(values) == tuple(values)

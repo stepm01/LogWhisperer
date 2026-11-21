@@ -3,7 +3,9 @@
 import re
 from datetime import datetime
 
+from app.block_ids import HDFS_BLOCK_ID_PATTERN
 from app.models import ParsedLine
+from app.parsing.common import unparsed_line
 from app.parsing.events import EventMatcher
 
 _EVENT_MATCHER = EventMatcher()
@@ -15,15 +17,12 @@ HDFS_LINE_PATTERN = re.compile(
     r"(?P<level>[A-Za-z]+)\s+"
     r"(?P<component>[^:\s]+):(?:[ \t](?P<message>.*))?$"
 )
-BLOCK_ID_PATTERN = re.compile(r"blk_-?\d+")
-
-
 def parse_line(line: str, line_no: int) -> ParsedLine:
     """Parse one HDFS log line while always preserving its original text."""
     content = line.rstrip("\r\n")
     match = HDFS_LINE_PATTERN.fullmatch(content)
     if match is None:
-        return _unparsed_line(content, line_no)
+        return unparsed_line(content, line_no)
 
     try:
         timestamp = datetime.strptime(
@@ -31,7 +30,7 @@ def parse_line(line: str, line_no: int) -> ParsedLine:
             "%y%m%d%H%M%S",
         )
     except ValueError:
-        return _unparsed_line(content, line_no)
+        return unparsed_line(content, line_no)
 
     message = match["message"] or ""
     return ParsedLine(
@@ -43,21 +42,6 @@ def parse_line(line: str, line_no: int) -> ParsedLine:
         message=message,
         raw=content,
         parsed=True,
-        block_ids=BLOCK_ID_PATTERN.findall(message),
+        block_ids=HDFS_BLOCK_ID_PATTERN.findall(message),
         event_id=_EVENT_MATCHER.match(message),
-    )
-
-
-def _unparsed_line(line: str, line_no: int) -> ParsedLine:
-    """Return the contract's fallback representation for an invalid line."""
-    return ParsedLine(
-        line_no=line_no,
-        timestamp=None,
-        pid=None,
-        level=None,
-        component=None,
-        message=None,
-        raw=line,
-        parsed=False,
-        block_ids=[],
     )
