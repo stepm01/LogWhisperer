@@ -124,7 +124,7 @@ def test_api_asker_posts_the_question_and_file(monkeypatch: pytest.MonkeyPatch) 
     run.api_asker("http://api", "abc")("How many?")
     assert sent == {
         "url": "http://api/api/ask",
-        "body": {"file_id": "abc", "question": "How many?"},
+        "body": {"file_id": "abc", "question": "How many?", "model": "api"},
     }
 
 
