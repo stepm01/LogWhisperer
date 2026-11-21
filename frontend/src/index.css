@@ -90,6 +90,29 @@ a {
   text-decoration: none;
 }
 
+.topbar-nav {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  min-width: 0;
+}
+
+.topbar-link {
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.topbar-link:hover,
+.topbar-link[aria-current='page'] {
+  color: var(--text);
+}
+
+.topbar-link[aria-current='page'] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 /* Page */
 
 .page {
@@ -1047,4 +1070,77 @@ select:hover:not(:disabled) {
 
 @media (max-width: 520px) {
   .timeline { padding: 10px; }
+}
+
+/* Accuracy page (US-6-T-6) */
+
+.accuracy-date {
+  margin: -12px 0 24px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.accuracy-section {
+  margin-bottom: 32px;
+}
+
+.accuracy-section h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.accuracy-hint {
+  max-width: 70ch;
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.accuracy-section .summary {
+  gap: 12px 32px;
+  margin: 16px 0;
+}
+
+.accuracy-name {
+  overflow-wrap: anywhere;
+}
+
+.accuracy-name code {
+  font-size: 15px;
+}
+
+.accuracy-empty {
+  margin: 0;
+}
+
+.accuracy-empty + .accuracy-empty {
+  margin-top: 6px;
+}
+
+.accuracy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.accuracy-table th,
+.accuracy-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.accuracy-table thead th {
+  background: var(--surface);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.accuracy-table tbody th {
+  font-weight: 500;
+}
+
+.accuracy-table tbody tr:last-child > * {
+  border-bottom: 0;
 }
