@@ -96,6 +96,24 @@ yyMMdd HHmmss pid LEVEL component: message
 
 `081109 203615` → `2008-11-09T20:36:15` (treat as UTC). Block IDs match `blk_-?\d+`.
 
+### BGL line format
+
+```
+1117838570 2005.06.03 R02-M1-N0-C:J12-U11 2005-06-03-15.42.50.675872 R02-M1-N0-C:J12-U11 RAS KERNEL INFO instruction cache parity error corrected
+epoch date node time node-repeat type component level message
+```
+
+The full `time` field is UTC and keeps its microseconds; `pid` is `None`.
+Supported levels are `INFO`, `WARNING`, `SEVERE`, `ERROR`, `FATAL` and
+`FAILURE`. Loghub input may have one label token (such as `-` or `APPREAD`)
+before `epoch`; it is ignored for parsing and model input but remains in `raw`.
+
+A BGL scored unit contains every parsed line in one upload with the same first
+`node` field, in `line_no` order. Its ID is `bgl_node_<node>`, for example
+`bgl_node_R02-M1-N0-C:J12-U11`, and the parser stores it in `block_ids`.
+HDFS keeps only `blk_-?\d+` values there. An accepted unit ID matches either
+`blk_-?\d+` or `bgl_node_[A-Z0-9][A-Z0-9:_-]{0,63}`.
+
 ### ParsedLine (parser output) and LogLine (stored and returned)
 
 ```python
@@ -119,10 +137,12 @@ class LogLine(ParsedLine):
     file_id: str
 ```
 
-`event_id` is assigned by matching the parsed message against the 29 canonical
-Loghub HDFS_v1 templates. An unmatched message can still have `parsed: true`;
-its other fields remain valid. Existing documents without `event_id` are read
-as `None`. Raw text, block IDs and line numbering are preserved.
+For HDFS, `event_id` is assigned by matching the parsed message against the 29
+canonical Loghub HDFS_v1 templates. BGL event matching is added by #142; until
+then a parsed BGL line has `event_id: None`. An unmatched message can still have
+`parsed: true`; its other fields remain valid. Existing documents without
+`event_id` are read as `None`. Raw text, unit IDs and line numbering are
+preserved.
 
 ### OpenSearch index `logs`
 
@@ -209,6 +229,13 @@ document. A missing index or document is a cache miss, not an error.
 ### Internal Python interfaces
 
 - `backend/app/parsing`: `parse_line(line: str, line_no: int) -> ParsedLine`
+  remains the HDFS parser.
+- `backend/app/parsing`: `parse_bgl_line(line: str, line_no: int) -> ParsedLine`
+  parses BGL fields and stores its `bgl_node_...` unit ID.
+- `backend/app/parsing`: `detect_format(lines: Sequence[str]) -> "hdfs" |
+  "bgl" | "unknown"` probes at most the first 20 nonblank physical lines. The
+  format with more successful parses wins; a tie or no match is `unknown`.
+  Upload selects the resulting parser once and uses it for every line.
 - `backend/app/parsing`: `EventMatcher().match(message: str) -> str | None`;
   `EventMatcher().event_ids` lists the canonical IDs in the spike's lexicographic
   column order for event-count vectors. The parser reuses one compiled matcher.
@@ -246,6 +273,7 @@ All errors use FastAPI's default shape: `{"detail": "Human-readable message."}`.
 
 ```json
 201 { "file_id": "3f2a9c...", "filename": "hdfs_100k.log",
+      "format": "hdfs",
       "lines_total": 100000, "lines_parsed": 99987, "lines_unparsed": 13,
       "blocks_total": 7940, "blocks_flagged": 667 }
 ```
@@ -256,6 +284,9 @@ All errors use FastAPI's default shape: `{"detail": "Human-readable message."}`.
 - `500 {"detail": "The anomaly model is not available."}` when the model file at `MODEL_PATH` is missing or unusable. Blocks are scored before anything is indexed, so nothing is written. If storing the results fails after the lines were indexed, the upload returns `500 {"detail": "Internal Server Error"}` and the lines stay indexed.
 
 `file_id` is a new UUID4 hex string per upload. `blocks_total` is the number of distinct blocks in the file and `blocks_flagged` how many the model flagged (see the `anomalies` index).
+`format` is `"hdfs"`, `"bgl"` or `"unknown"`. Detection happens once per file
+from at most its first 20 nonblank lines. An unknown-format file is accepted
+with every line unparsed.
 
 The baseline model (`lookup-rule-hdfs-v1`) judges whole blocks. Uploads that start or end in the middle of blocks, such as the first 100k lines of the raw HDFS log, get more false flags: on that cut, about 8% of blocks are flagged and roughly a quarter of those are truly anomalous. Use `data/samples/hdfs_demo.log` (whole blocks) to demo anomaly flagging.
 
@@ -285,7 +316,9 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 
 - `400 {"detail": "start must be an ISO 8601 date-time."}` (same for `end`)
 - `400 {"detail": "At most 200 block IDs are allowed."}`
-- `400 {"detail": "block_id must look like blk_123."}` (each value must match `blk_-?\d+`)
+- `400 {"detail": "block_id must be an HDFS block or BGL node ID."}` (each
+  value must match `blk_-?\d+` or
+  `bgl_node_[A-Z0-9][A-Z0-9:_-]{0,63}`)
 
 **`GET /api/logs/histogram`**: lines per time bucket for one file (US-5-T-1)
 
@@ -351,7 +384,8 @@ stored anomaly verdict.
   and cites only returned lines. Token usage is not exposed.
 - Results are cached in `summaries` by file, block and configured model. A cache
   hit does not fetch log lines or call the language model. Both statuses cache.
-- `400 {"detail": "block_id must look like blk_123."}` for a malformed block.
+- `400 {"detail": "block_id must be an HDFS block or BGL node ID."}` for a
+  malformed HDFS block or BGL node unit ID.
 - `404 {"detail": "Block not found in this file."}` when the block has no lines
   in that file, including when the `logs` index is missing.
 - `422` (FastAPI's default) when `file_id` is missing.

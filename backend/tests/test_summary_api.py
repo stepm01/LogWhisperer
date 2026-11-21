@@ -222,12 +222,29 @@ def test_US_7_T_2_bad_block_is_400_and_missing_file_is_422_before_io(api) -> Non
     missing_file = get(harness, with_file=False)
 
     assert malformed.status_code == 400
-    assert malformed.json() == {"detail": "block_id must look like blk_123."}
+    assert malformed.json() == {
+        "detail": "block_id must be an HDFS block or BGL node ID."
+    }
     assert missing_file.status_code == 422
     harness.read_cache.assert_not_called()
     assert harness.search.search_calls == []
     assert harness.llm.calls == []
     assert harness.search.close_calls == 2
+
+
+def test_US_8_T_1_AC5_summary_accepts_bgl_node_id(api) -> None:
+    block_id = "bgl_node_R02-M1-N0-C:J12-U11"
+    cached = SummaryResult(status="insufficient_evidence", model=MODEL)
+    harness = api(FakeLLM(), FakeSearch(), cached=[cached])
+
+    response = get(harness, block_id)
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "insufficient_evidence"
+    harness.read_cache.assert_called_once_with(
+        harness.search, FILE_ID, block_id, MODEL
+    )
+    assert harness.search.search_calls == []
 
 
 def test_US_7_T_2_model_outage_is_a_502_and_is_not_cached(api) -> None:

@@ -351,7 +351,25 @@ def test_US_5_T_1_rejects_a_bad_block_id_like_the_logs_endpoint(api) -> None:
     )
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "block_id must look like blk_123."}
+    assert response.json() == {
+        "detail": "block_id must be an HDFS block or BGL node ID."
+    }
+
+
+def test_US_8_T_1_AC5_histogram_accepts_bgl_node_id(api) -> None:
+    client, clients = api
+    clients.append(FakeClient(range_response(None, None)))
+    block_id = "bgl_node_R02-M1-N0-C:J12-U11"
+
+    response = client.get(
+        "/api/logs/histogram",
+        params={"file_id": FILE_ID, "block_id": block_id},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"interval": "1m", "buckets": []}
+    query_filters = clients[-1].bodies[0]["query"]["bool"]["filter"]
+    assert {"terms": {"block_ids": [block_id]}} in query_filters
 
 
 # 8. a file with no matching lines gives no buckets
