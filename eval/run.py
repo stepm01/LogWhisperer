@@ -51,6 +51,11 @@ PRICES = {
 
 Asker = Callable[[str], dict[str, Any]]
 NO_KEY = "--direct needs ANTHROPIC_API_KEY (see eval/README.md)."
+MODELS = ("api", "ours")
+DIRECT_IS_API_ONLY = (
+    "--direct answers with the API model only; "
+    "run --model ours through /api/ask (#152)."
+)
 
 
 def _use_backend() -> None:
@@ -246,9 +251,14 @@ def upload_sample(api: str, sample: Path, timeout: float = 300) -> str:
         return json.load(response)["file_id"]
 
 
-def api_asker(api: str, file_id: str, timeout: float = 120) -> Asker:
+def api_asker(
+    api: str, file_id: str, timeout: float = 120, model: str = "api"
+) -> Asker:
+    """Ask through POST /api/ask. ``model`` is the field #152 adds; "api" today."""
     return lambda question: _post_json(
-        f"{api}/api/ask", {"file_id": file_id, "question": question}, timeout
+        f"{api}/api/ask",
+        {"file_id": file_id, "question": question, "model": model},
+        timeout,
     )
 
 
@@ -347,6 +357,12 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--sample", type=Path, default=DEFAULT_SAMPLE)
     parser.add_argument(
+        "--model",
+        choices=MODELS,
+        default="api",
+        help="which question model /api/ask should use (#152); default api",
+    )
+    parser.add_argument(
         "--record", metavar="WHAT_CHANGED", help="add a row to docs/results.md"
     )
     parser.add_argument(
@@ -358,6 +374,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.record and not args.who:
         parser.error("--record needs --who")
 
+    if args.direct and args.model == "ours":
+        raise SystemExit(DIRECT_IS_API_ONLY)
     if args.direct and not os.environ.get("ANTHROPIC_API_KEY"):
         raise SystemExit(NO_KEY)
 
@@ -378,7 +396,7 @@ def main(argv: list[str] | None = None) -> None:
     asker = (
         direct_asker(file_id, default_llm_client())
         if args.direct
-        else api_asker(args.api, file_id)
+        else api_asker(args.api, file_id, model=args.model)
     )
     outcomes = evaluate(questions, asker)
     summary = summarize(outcomes)
@@ -406,7 +424,15 @@ def main(argv: list[str] | None = None) -> None:
     report = REPORTS_DIR / f"{run_name}-{date.today().isoformat()}.json"
     report.write_text(
         json.dumps(
-            {"summary": asdict(summary), "outcomes": [asdict(o) for o in outcomes]},
+            {
+                "run": {
+                    "requested_model": args.model,
+                    "questions": args.questions.stem,
+                    "file_id": file_id,
+                },
+                "summary": asdict(summary),
+                "outcomes": [asdict(o) for o in outcomes],
+            },
             indent=2,
         )
     )

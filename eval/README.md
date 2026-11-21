@@ -119,6 +119,35 @@ whose status isn't `answered`.
 prices it with `PRICES` in `eval/run.py`. Without token counts, cost shows as
 unknown.
 
+## Our model vs the API model (`eval.compare`)
+
+Story 10 compares our fine-tuned model (#151, #152) with the paid API model on
+the same question set and the same sample. Run each model once:
+
+```bash
+python -m eval.run --questions eval/questions_v2.jsonl --model api
+python -m eval.run --questions eval/questions_v2.jsonl --model ours --file-id <same file>
+```
+
+`--model` chooses the model `POST /api/ask` uses (the field #152 adds); the
+default is `api`, so runs without it are unchanged. `--direct` answers with the
+API model only, so `--direct --model ours` stops with a message.
+
+Then build the table:
+
+```bash
+python -m eval.compare --api <api details.json> --ours <ours details.json> \
+    --gpu-dollars-per-hour 0.34
+```
+
+It prints one row per model and writes the "Our model vs the API model" section
+of `docs/results.md`: accuracy overall and per answer type, average time per
+answer, and cost per 100 questions. The API model's cost comes from its token
+counts; ours is the GPU's hourly price divided by throughput, and the section
+says how each was computed. Running it again replaces that section. It stops
+with exit code 1, and writes nothing, if a file is missing, the two runs
+answered different questions, or a run is labelled with the other model.
+
 ## Accuracy report
 
 After a question run (`python -m eval.run`), put the question box's accuracy
