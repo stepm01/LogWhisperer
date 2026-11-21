@@ -47,9 +47,11 @@ TIMESTAMP = re.compile(
 )
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 CLOCK = re.compile(r"\b\d{1,2}:\d{2}(?::\d{2})?\b")
-# "line 12", "lines 12, 40 and 41", "lines 12-40", "L12": citations, not answers.
+# "line 12", "lines 12, 40 and 41", "lines 12-40", "lines 1,061", "L12": citations,
+# not answers. A comma after a number separates cited lines unless 3 digits follow.
 CITATION = re.compile(
-    r"\blines?\s+#?\d[\d,]*(?:\s*(?:,|and|-|–|to|through)\s*#?\d[\d,]*)*"
+    r"\blines?\s+#?\d+(?:,\d{3})*(?!\d)"
+    r"(?:\s*(?:,|and|-|–|to|through)\s*#?\d+(?:,\d{3})*(?!\d))*"
     r"|\bL\d+\b",
     re.IGNORECASE,
 )
