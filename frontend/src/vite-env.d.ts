@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_MOCK_ANOMALIES?: string
   /** "true" serves POST /api/ask from a typed fixture until #69 is merged. */
   readonly VITE_MOCK_ASK?: string
+  /** "true" enables a fixed, visibly labeled timeline fixture of #143's proposal. */
+  readonly VITE_MOCK_HISTOGRAM?: string
 }
 
 interface ImportMeta {

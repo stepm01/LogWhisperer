@@ -37,6 +37,29 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
+### Timeline (#99)
+
+The activity timeline uses `GET /api/logs/histogram` with the same file and
+filters as the log table. Pagination does not affect it. Total is solid, WARN
+is dashed and ERROR is dotted. Hover over or focus a bucket to inspect exact
+counts and UTC times. Diamonds and numbers mark positive `flagged` counts.
+The current backend omits `flagged`; until #143 merges, the chart shows real
+line activity with **Anomaly markers unavailable**. Missing counts never mean
+zero. A failed request has its own retry and never falls back to sample data.
+
+To preview markers without a backend, set `VITE_MOCK_HISTOGRAM=true` and restart
+Vite. The chart says **Sample timeline data**: these fixed synthetic counts
+ignore both the uploaded file and filters and do not match the anomaly panel.
+The default is `false`. The fixture in `src/mocks/mockHistogram.ts` exercises
+#143's proposed `{ interval, buckets: [{ start, total, levels, flagged }] }`
+shape, including a zero-line bucket with a flagged block. The proposal counts
+flagged blocks file-wide by first timestamp within the time range, independent
+of text/level/block filters, and omits blocks without timestamps. Final contract
+confirmation and real demo marker alignment remain pending #143; the optional
+frontend field is rollout compatibility, not a backend contract change.
+
+Drag-to-filter belongs to #100 and is not part of this chart change.
+
 ## Checks
 
 ```bash

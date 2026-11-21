@@ -5,6 +5,7 @@ import AnomalyPanel from '../components/AnomalyPanel'
 import AskPanel from '../components/AskPanel'
 import FilterBar from '../components/FilterBar'
 import LogTable from '../components/LogTable'
+import LogTimeline from '../components/LogTimeline'
 import Pagination from '../components/Pagination'
 import {
   hasFilters,
@@ -205,6 +206,9 @@ function LogsPage({ fileId }: { fileId: string }) {
   else if (flaggedCount === 0) flaggedNote = 'No blocks are flagged.'
   else if (flaggedCount > MAX_BLOCK_IDS) flaggedNote = `Too many flagged blocks to filter at once (maximum ${MAX_BLOCK_IDS}).`
 
+  const timelineBlocked = flaggedOnly && (flagged === undefined || Boolean(flaggedFilterError) || noFlaggedMatches)
+  const timelineFilters = toLogsQuery(fileId, params, [...(activeFlagged?.keys() ?? [])])
+
   return (
     <>
       <p className="back">
@@ -268,6 +272,18 @@ function LogsPage({ fileId }: { fileId: string }) {
         </label>
         {flaggedNote && <span className="count">{flaggedNote}</span>}
       </div>
+
+      <LogTimeline
+        query={timelineBlocked ? null : {
+          file_id: timelineFilters.file_id,
+          q: timelineFilters.q,
+          level: timelineFilters.level,
+          start: timelineFilters.start,
+          end: timelineFilters.end,
+          block_id: timelineFilters.block_id,
+        }}
+        unavailable={flaggedFilterError ?? (noFlaggedMatches ? 'No timestamped lines match these filters.' : 'Loading flagged blocks…')}
+      />
 
       {error && (
         <div className="alert alert-box" role="alert">

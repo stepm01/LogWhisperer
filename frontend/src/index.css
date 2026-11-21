@@ -966,3 +966,85 @@ select:hover:not(:disabled) {
 .log-table tr.row-focused td:first-child {
   box-shadow: inset 4px 0 0 var(--focus);
 }
+
+/* Timeline: inherited theme colors, distinct line patterns and labeled diamonds. */
+
+.timeline {
+  min-width: 0;
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.timeline-head,
+.timeline-legend,
+.timeline-legend li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.timeline-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.timeline-legend {
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.timeline-legend li {
+  gap: 6px;
+}
+
+.timeline-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.timeline-total { stroke: var(--text); }
+.timeline-warn { stroke: var(--warn); }
+.timeline-error { stroke: var(--error); }
+.timeline-flag { color: var(--flag); fill: var(--flag); }
+
+.timeline-axis line { stroke: var(--border); }
+.timeline-axis text,
+.timeline-axis-label { fill: var(--muted); }
+.timeline-chart text { font: 12px var(--font); }
+
+.timeline-hit {
+  fill: transparent;
+  stroke: transparent;
+  pointer-events: all;
+}
+
+.timeline-hit:hover,
+.timeline-hit:focus {
+  fill: var(--bg);
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+
+.timeline-note,
+.timeline-details {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.timeline-details {
+  min-height: 2em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 520px) {
+  .timeline { padding: 10px; }
+}
