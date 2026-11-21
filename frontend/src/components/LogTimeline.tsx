@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { getHistogram, MOCK_HISTOGRAM, type HistogramQuery, type HistogramResponse } from '../api'
 import TimelineChart from './TimelineChart'
+import type { TimelineRange } from '../timelineRange'
 
 const INTERVAL_LABELS = { '1m': '1 minute', '5m': '5 minutes', '15m': '15 minutes', '1h': '1 hour', '6h': '6 hours', '1d': '1 day' }
 
@@ -11,7 +12,13 @@ interface Result {
 }
 
 /** Request lifecycle is independent of table pagination and never displays another query's results. */
-function LogTimeline({ query, unavailable }: { query: HistogramQuery | null; unavailable?: string }) {
+function LogTimeline({ query, unavailable, range, onSelectRange, onClearRange }: {
+  query: HistogramQuery | null
+  unavailable?: string
+  range?: TimelineRange
+  onSelectRange?: (range: TimelineRange) => void
+  onClearRange?: () => void
+}) {
   const heading = useId()
   const [result, setResult] = useState<Result | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -42,7 +49,9 @@ function LogTimeline({ query, unavailable }: { query: HistogramQuery | null; una
         <h2 id={heading}>Activity over time</h2>
         {data && <span className="count">Per {INTERVAL_LABELS[data.interval]} · UTC</span>}
         {MOCK_HISTOGRAM && <span className="tag">Sample timeline data</span>}
+        {(range?.start || range?.end) && onClearRange && <button type="button" onClick={onClearRange}>Clear range</button>}
       </div>
+      {(range?.start || range?.end) && <p className="timeline-note" role="status">Selected range: {range.start ? range.start.replace('T', ' ') : 'Beginning of file'} – {range.end ? range.end.replace('T', ' ') : 'End of file'} UTC.</p>}
       {MOCK_HISTOGRAM && <p className="timeline-note">Fixed sample counts, independent of this file and its filters.</p>}
       {!query ? <p role="status" className="timeline-note">{unavailable}</p> : current?.error ? (
         <div className="alert alert-box" role="alert">
@@ -53,7 +62,7 @@ function LogTimeline({ query, unavailable }: { query: HistogramQuery | null; una
         <p className="timeline-note">No timestamped lines match these filters.</p>
       ) : (
         <>
-          <TimelineChart key={key} data={data} />
+          <TimelineChart key={key} data={data} range={range} onSelectRange={onSelectRange} />
           {data.buckets.some((bucket) => bucket.flagged !== undefined) && (
             <p className="timeline-note">Flagged blocks are counted across this file within the time range; search, level and block filters apply only to line counts. Blocks without timestamps are omitted.</p>
           )}
