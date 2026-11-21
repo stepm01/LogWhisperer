@@ -287,21 +287,22 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 - `400 {"detail": "At most 200 block IDs are allowed."}`
 - `400 {"detail": "block_id must look like blk_123."}` (each value must match `blk_-?\d+`)
 
-**`GET /api/logs/histogram`**: lines per time bucket for one file (US-5-T-1)
+**`GET /api/logs/histogram`**: lines and flagged blocks per time bucket for one file (US-5-T-1, US-5-T-6)
 
 Takes `file_id` (required), the same optional `q`, `level`, `start`, `end` and `block_id` filters as `GET /api/logs` with the same meaning, and an optional `interval`: one of `1m`, `5m`, `15m`, `1h`, `6h`, `1d`. Without `interval`, the server picks the smallest one that gives at most 200 buckets between the first and last matching line.
 
 ```json
 200 { "interval": "15m",
       "buckets": [ { "start": "2008-11-09T20:30:00", "total": 812,
-                     "levels": { "INFO": 790, "WARN": 22 } } ] }
+                     "levels": { "INFO": 790, "WARN": 22 }, "flagged": 3 } ] }
 ```
 
 - Buckets are sorted by `start` (UTC, aligned to the interval) and include empty buckets between the first and last matching line (`"total": 0, "levels": {}`). `total` is the sum of `levels`.
 - Lines without a timestamp (unparsed lines) aren't counted.
-- No matching lines (including an unknown `file_id`) returns `200` with `"buckets": []` and the requested interval, or `"1m"`.
+- `flagged` (US-5-T-6, #143) is the number of flagged blocks of the file (see the `anomalies` index) whose `first_timestamp` falls in the bucket. It is always a non-negative integer, `0` when none started there, and it is only added to the buckets above: no bucket is added or extended for anomalies. Only `start`, `end` and `interval` affect it. `q`, `level` and `block_id` filter lines, not blocks, so a bucket with `"total": 0` can have `flagged` above 0. Blocks without a `first_timestamp` (stored before US-5-T-2, or with no timestamped line) aren't counted; re-upload the file. A missing `anomalies` index gives `flagged: 0` in every bucket.
+- No matching lines (including an unknown `file_id`) returns `200` with `"buckets": []` and the requested interval, or `"1m"`; flagged blocks are not shown then.
 - `400 {"detail": "interval must be one of 1m, 5m, 15m, 1h, 6h, 1d."}`; the same `start`, `end` and `block_id` errors as `GET /api/logs`.
-- Search failures, partial or timed-out results, and buckets whose level counts don't add up to their line count use `500 {"detail": "Internal Server Error"}`, never a partial or empty histogram.
+- Search failures (lines or anomalies), partial or timed-out results, and buckets whose level counts don't add up to their line count use `500 {"detail": "Internal Server Error"}`, never a partial or empty histogram.
 
 **`GET /api/anomalies`** (#63)
 
