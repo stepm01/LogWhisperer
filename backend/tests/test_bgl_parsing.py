@@ -28,7 +28,7 @@ def test_US_8_T_1_AC1_parses_every_bgl_field_and_node_unit() -> None:
     assert parsed.raw == BGL_LINE
     assert parsed.parsed is True
     assert parsed.block_ids == ["bgl_node_R02-M1-N0-C:J12-U11"]
-    assert parsed.event_id is None
+    assert parsed.event_id == "B77"
 
 
 def test_US_8_T_1_AC2_ignores_loghub_label_outside_raw() -> None:
