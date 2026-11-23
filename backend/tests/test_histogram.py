@@ -59,8 +59,15 @@ def histogram_response(*buckets: dict) -> dict:
     return {**COMPLETE, "aggregations": {"buckets": {"buckets": list(buckets)}}}
 
 
+NO_FLAGGED_BLOCKS = {**COMPLETE, "aggregations": {"flagged": {"buckets": []}}}
+
+
 class FakeClient:
-    """Answers the range lookup, then the histogram; records every request body."""
+    """Answers the range lookup, then the histogram; records every request body.
+
+    The anomalies search (US-5-T-6) is answered with no flagged blocks and is not
+    recorded in ``bodies``; ``partial_allowed`` records all three searches.
+    """
 
     def __init__(self, *responses: dict) -> None:
         self.responses = list(responses)
@@ -70,8 +77,10 @@ class FakeClient:
     def search(
         self, index: str, body: dict, allow_partial_search_results: bool | None = None
     ) -> dict:
-        self.bodies.append(body)
         self.partial_allowed.append(allow_partial_search_results)
+        if index == "anomalies":
+            return NO_FLAGGED_BLOCKS
+        self.bodies.append(body)
         return self.responses.pop(0)
 
 
@@ -123,6 +132,7 @@ def test_US_5_T_1_returns_interval_and_buckets_in_order(api) -> None:
         "start": "2008-11-09T20:30:00",
         "total": 812,
         "levels": {"INFO": 790, "WARN": 22},
+        "flagged": 0,
     }
 
 
@@ -163,7 +173,12 @@ def test_US_5_T_1_empty_buckets_have_total_zero_and_no_levels(api) -> None:
         "buckets"
     ][1]
 
-    assert middle == {"start": "2008-11-09T20:31:00", "total": 0, "levels": {}}
+    assert middle == {
+        "start": "2008-11-09T20:31:00",
+        "total": 0,
+        "levels": {},
+        "flagged": 0,
+    }
 
 
 def test_US_5_T_1_query_keeps_empty_buckets() -> None:
@@ -351,7 +366,25 @@ def test_US_5_T_1_rejects_a_bad_block_id_like_the_logs_endpoint(api) -> None:
     )
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "block_id must look like blk_123."}
+    assert response.json() == {
+        "detail": "block_id must be an HDFS block or BGL node ID."
+    }
+
+
+def test_US_8_T_1_AC5_histogram_accepts_bgl_node_id(api) -> None:
+    client, clients = api
+    clients.append(FakeClient(range_response(None, None)))
+    block_id = "bgl_node_R02-M1-N0-C:J12-U11"
+
+    response = client.get(
+        "/api/logs/histogram",
+        params={"file_id": FILE_ID, "block_id": block_id},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"interval": "1m", "buckets": []}
+    query_filters = clients[-1].bodies[0]["query"]["bool"]["filter"]
+    assert {"terms": {"block_ids": [block_id]}} in query_filters
 
 
 # 8. a file with no matching lines gives no buckets
@@ -453,7 +486,7 @@ def test_US_5_T_1_both_searches_disallow_partial_results(api) -> None:
 
     client.get("/api/logs/histogram", params={"file_id": FILE_ID})
 
-    assert clients[-1].partial_allowed == [False, False]
+    assert clients[-1].partial_allowed == [False, False, False]  # range, lines, flagged
 
 
 def truncated_bucket(levels: int, returned: int) -> dict:

@@ -5,21 +5,19 @@ every sentence must cite lines that were sent, there are at most five, and
 when nothing holds up the result says there isn't enough evidence.
 """
 
-import re
 from typing import Any, Literal
 
 import anthropic
 from pydantic import BaseModel
 
 from app.ask.query_agent import LLMUnavailableError, llm_model
+from app.block_ids import check_block_id
 from app.models import LogLine
 from app.search.mapping import INDEX_NAME
 
 MAX_LINES = 200
 MAX_SENTENCES = 5
 MAX_TOKENS = 16_000
-_BLOCK_ID = re.compile(r"blk_-?\d+")
-
 Status = Literal["summarized", "insufficient_evidence"]
 
 SYSTEM_PROMPT = """You explain why a block in a Hadoop HDFS log looks unusual.
@@ -64,12 +62,6 @@ class SummaryResult(BaseModel):
     model: str
     input_tokens: int = 0
     output_tokens: int = 0
-
-
-def check_block_id(block_id: str) -> None:
-    """Block IDs look like blk_123 or blk_-123, as in GET /api/logs."""
-    if not _BLOCK_ID.fullmatch(block_id):
-        raise ValueError("block_id must look like blk_123.")
 
 
 def build_block_query(file_id: str, block_id: str) -> dict[str, Any]:

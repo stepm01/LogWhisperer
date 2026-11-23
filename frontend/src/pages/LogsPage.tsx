@@ -274,6 +274,9 @@ function LogsPage({ fileId }: { fileId: string }) {
       </div>
 
       <LogTimeline
+        range={{ start: filters.start, end: filters.end }}
+        onSelectRange={(range) => changeFilters({ ...filters, ...range })}
+        onClearRange={() => changeFilters({ ...filters, start: '', end: '' })}
         query={timelineBlocked ? null : {
           file_id: timelineFilters.file_id,
           q: timelineFilters.q,

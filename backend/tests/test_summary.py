@@ -256,7 +256,11 @@ def test_US_7_T_1_api_errors_raise_llm_unavailable(error: Exception) -> None:
 
 @pytest.mark.parametrize("block_id", ["block-7", "blk_", "blk_12a", ""])
 def test_US_7_T_1_rejects_a_malformed_block_id(block_id: str) -> None:
-    with pytest.raises(ValueError, match=r"block_id must look like blk_123\."):
+    with pytest.raises(
+        ValueError, match=r"block_id must be an HDFS block or BGL node ID\."
+    ):
         summarize_block(block_id, LINES, FakeLLM())
-    with pytest.raises(ValueError, match=r"block_id must look like blk_123\."):
+    with pytest.raises(
+        ValueError, match=r"block_id must be an HDFS block or BGL node ID\."
+    ):
         fetch_block_lines(FakeSearch([]), "file-a", block_id)

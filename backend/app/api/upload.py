@@ -18,7 +18,7 @@ from app.anomaly import (
     score_blocks,
 )
 from app.models import ParsedLine
-from app.parsing import parse_line
+from app.parsing import PROBE_NONBLANK_LINES, LogFormat, detect_format, parser_for
 from app.search import index_lines
 
 router = APIRouter()
@@ -35,6 +35,7 @@ class UploadResponse(BaseModel):
 
     file_id: str
     filename: str
+    format: LogFormat
     lines_total: int
     lines_parsed: int
     lines_unparsed: int
@@ -65,21 +66,22 @@ def get_anomaly_indexer() -> AnomalyIndexer:
     return index_anomalies
 
 
-def _parse_upload(file: UploadFile) -> list[ParsedLine]:
-    """Read, size-check, and parse an uploaded file line by line."""
-    parsed_lines: list[ParsedLine] = []
+def _parse_upload(file: UploadFile) -> tuple[LogFormat, list[ParsedLine]]:
+    """Size-check an upload, detect its format once, then parse every line."""
     bytes_read = 0
+    probe_lines: list[str] = []
 
-    for line_no, raw_line in enumerate(file.file, start=1):
+    for raw_line in file.file:
         bytes_read += len(raw_line)
         if bytes_read > MAX_FILE_SIZE_BYTES:
             raise HTTPException(
                 status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                 detail="File is larger than 200 MB.",
             )
-        parsed_lines.append(
-            parse_line(raw_line.decode("utf-8", errors="replace"), line_no)
-        )
+        if len(probe_lines) < PROBE_NONBLANK_LINES:
+            decoded = raw_line.decode("utf-8", errors="replace")
+            if decoded.rstrip("\r\n").strip():
+                probe_lines.append(decoded)
 
     if bytes_read == 0:
         raise HTTPException(
@@ -87,7 +89,14 @@ def _parse_upload(file: UploadFile) -> list[ParsedLine]:
             detail="File is empty.",
         )
 
-    return parsed_lines
+    log_format = detect_format(probe_lines)
+    parse_line = parser_for(log_format)
+    file.file.seek(0)
+    parsed_lines = [
+        parse_line(raw_line.decode("utf-8", errors="replace"), line_no)
+        for line_no, raw_line in enumerate(file.file, start=1)
+    ]
+    return log_format, parsed_lines
 
 
 @router.post(
@@ -114,7 +123,7 @@ def upload_logs(
             detail="Only .log and .txt files are supported.",
         )
 
-    parsed_lines = _parse_upload(file)
+    log_format, parsed_lines = _parse_upload(file)
     file_id = uuid4().hex
 
     try:
@@ -135,6 +144,7 @@ def upload_logs(
     return UploadResponse(
         file_id=file_id,
         filename=filename,
+        format=log_format,
         lines_total=len(parsed_lines),
         lines_parsed=lines_parsed,
         lines_unparsed=len(parsed_lines) - lines_parsed,

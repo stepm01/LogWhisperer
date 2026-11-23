@@ -1,14 +1,14 @@
 """Pure query construction shared by log retrieval requests."""
 
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import TypeAdapter
 
+from app.block_ids import check_block_id
+
 _DATE_TIME = TypeAdapter(datetime)
-_BLOCK_ID = re.compile(r"blk_-?\d+")
 MAX_BLOCK_IDS = 200
 
 
@@ -39,13 +39,13 @@ def parse_time_filter(value: str | None, name: str) -> datetime | None:
 
 
 def parse_block_ids(values: list[str] | None) -> tuple[str, ...]:
-    """Validate repeated block_id values; at most MAX_BLOCK_IDS, each blk_<number>."""
+    """Validate repeated HDFS block or BGL node unit IDs."""
     if not values:
         return ()
     if len(values) > MAX_BLOCK_IDS:
         raise ValueError(f"At most {MAX_BLOCK_IDS} block IDs are allowed.")
-    if not all(_BLOCK_ID.fullmatch(value) for value in values):
-        raise ValueError("block_id must look like blk_123.")
+    for value in values:
+        check_block_id(value)
     return tuple(values)
 
 

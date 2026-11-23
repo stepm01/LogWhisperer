@@ -280,8 +280,24 @@ def test_malformed_block_id_returns_exact_400(
     )
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "block_id must look like blk_123."}
+    assert response.json() == {
+        "detail": "block_id must be an HDFS block or BGL node ID."
+    }
     reader.assert_not_called()
+
+
+def test_US_8_T_1_AC5_logs_accepts_bgl_node_id(api: tuple[TestClient, Mock]) -> None:
+    client, reader = api
+    block_id = "bgl_node_R02-M1-N0-C:J12-U11"
+
+    response = client.get(
+        "/api/logs", params={"file_id": "file-a", "block_id": block_id}
+    )
+
+    assert response.status_code == 200
+    reader.assert_called_once_with(
+        "file-a", 1, 50, LogFilters(block_ids=(block_id,))
+    )
 
 
 @pytest.mark.parametrize(

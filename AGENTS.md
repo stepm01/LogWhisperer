@@ -96,6 +96,24 @@ yyMMdd HHmmss pid LEVEL component: message
 
 `081109 203615` → `2008-11-09T20:36:15` (treat as UTC). Block IDs match `blk_-?\d+`.
 
+### BGL line format
+
+```
+1117838570 2005.06.03 R02-M1-N0-C:J12-U11 2005-06-03-15.42.50.675872 R02-M1-N0-C:J12-U11 RAS KERNEL INFO instruction cache parity error corrected
+epoch date node time node-repeat type component level message
+```
+
+The full `time` field is UTC and keeps its microseconds; `pid` is `None`.
+Supported levels are `INFO`, `WARNING`, `SEVERE`, `ERROR`, `FATAL` and
+`FAILURE`. Loghub input may have one label token (such as `-` or `APPREAD`)
+before `epoch`; it is ignored for parsing and model input but remains in `raw`.
+
+A BGL scored unit contains every parsed line in one upload with the same first
+`node` field, in `line_no` order. Its ID is `bgl_node_<node>`, for example
+`bgl_node_R02-M1-N0-C:J12-U11`, and the parser stores it in `block_ids`.
+HDFS keeps only `blk_-?\d+` values there. An accepted unit ID matches either
+`blk_-?\d+` or `bgl_node_[A-Z0-9][A-Z0-9:_-]{0,63}`.
+
 ### ParsedLine (parser output) and LogLine (stored and returned)
 
 ```python
@@ -119,10 +137,12 @@ class LogLine(ParsedLine):
     file_id: str
 ```
 
-`event_id` is assigned by matching the parsed message against the 29 canonical
-Loghub HDFS_v1 templates. An unmatched message can still have `parsed: true`;
-its other fields remain valid. Existing documents without `event_id` are read
-as `None`. Raw text, block IDs and line numbering are preserved.
+For HDFS, `event_id` is assigned by matching the parsed message against the 29
+canonical Loghub HDFS_v1 templates. BGL event matching is added by #142; until
+then a parsed BGL line has `event_id: None`. An unmatched message can still have
+`parsed: true`; its other fields remain valid. Existing documents without
+`event_id` are read as `None`. Raw text, unit IDs and line numbering are
+preserved.
 
 ### OpenSearch index `logs`
 
@@ -209,6 +229,13 @@ document. A missing index or document is a cache miss, not an error.
 ### Internal Python interfaces
 
 - `backend/app/parsing`: `parse_line(line: str, line_no: int) -> ParsedLine`
+  remains the HDFS parser.
+- `backend/app/parsing`: `parse_bgl_line(line: str, line_no: int) -> ParsedLine`
+  parses BGL fields and stores its `bgl_node_...` unit ID.
+- `backend/app/parsing`: `detect_format(lines: Sequence[str]) -> "hdfs" |
+  "bgl" | "unknown"` probes at most the first 20 nonblank physical lines. The
+  format with more successful parses wins; a tie or no match is `unknown`.
+  Upload selects the resulting parser once and uses it for every line.
 - `backend/app/parsing`: `EventMatcher().match(message: str) -> str | None`;
   `EventMatcher().event_ids` lists the canonical IDs in the spike's lexicographic
   column order for event-count vectors. The parser reuses one compiled matcher.
@@ -227,8 +254,8 @@ document. A missing index or document is a cache miss, not an error.
   - `generate_query(question: str, file_id: str, context: FileContext, client: anthropic.Anthropic) -> QueryResult`: `status` is `"ok"` (with a guarded `body` for the `logs` index and an `answer_type` of `count`, `lines` or `aggregation`) or `"unsupported"` (with the reason in `explanation`). Raises `ValueError("Question is empty.")` and `LLMUnavailableError` when the API call fails.
   - `guard_query(raw: dict, file_id: str) -> dict` (the server-side guardrails; raises `UnsafeQueryError`). Every model-written query goes through it before it runs.
   - `generate_answer(question: str, file_id: str, query_result: QueryResult, client: anthropic.Anthropic, *, search_client: OpenSearch | None = None) -> AnswerResult` (#68): runs the guarded query from #67, rechecking its allowlists and file scope before execution. The result has `status` (`"answered"`, `"no_match"`, or `"unsupported"`), `answer`, `query` (the guarded body, or `None` when unsupported), `lines` (at most 20 `LogLine` evidence items), `model`, and `input_tokens`/`output_tokens` (query plus answer generation).
-    - The answer model receives only the question, exact hit count, aggregations and at most 20 returned evidence lines. Long `raw`/`message` fields are truncated to 4,000 characters plus a truncation marker in the model prompt; returned `LogLine` values are preserved.
-    - Nonzero count/aggregation queries with `size: 0` get a bounded evidence lookup using the same filters. Model answers have one or two sentence entries, each citing only supplied evidence lines; the app appends the checked citations.
+    - The answer model receives only the question, exact hit count, aggregations, the guarded query's `size`, `sort` and `aggs`, which evidence line shows each aggregation result, and at most 20 returned evidence lines. Long `raw`/`message` fields are truncated to 4,000 characters plus a truncation marker in the model prompt; returned `LogLine` values are preserved.
+    - Nonzero count/aggregation queries with `size: 0` get a bounded evidence lookup using the same filters (US-4-T-8): each top-level `max`/`min` aggregation adds the matching line holding that value, each top-level `terms` aggregation adds the lowest-numbered matching line of each bucket (one extra search), then the first matching lines in `line_no` order fill the rest, without duplicates. Model answers have one or two sentence entries, each citing only supplied evidence lines; the app appends the checked citations.
     - An exact count of zero returns `"answered"` with `"There are 0 matching log lines."`, no citations and no answer-model call. This is a confirmed count, not insufficient evidence.
     - Other empty results, a missing index, or unusable/refused model output return `"no_match"` and `"I don't know."`. Unsupported queries preserve the query agent's explanation and do no I/O.
     - Empty questions raise `ValueError("Question is empty.")`; answer API failures raise `LLMUnavailableError`. Unsafe queries, search failures and incomplete search results propagate rather than becoming guessed answers. A supplied search client belongs to the caller; otherwise the function creates and closes one.
@@ -246,6 +273,7 @@ All errors use FastAPI's default shape: `{"detail": "Human-readable message."}`.
 
 ```json
 201 { "file_id": "3f2a9c...", "filename": "hdfs_100k.log",
+      "format": "hdfs",
       "lines_total": 100000, "lines_parsed": 99987, "lines_unparsed": 13,
       "blocks_total": 7940, "blocks_flagged": 667 }
 ```
@@ -256,6 +284,9 @@ All errors use FastAPI's default shape: `{"detail": "Human-readable message."}`.
 - `500 {"detail": "The anomaly model is not available."}` when the model file at `MODEL_PATH` is missing or unusable. Blocks are scored before anything is indexed, so nothing is written. If storing the results fails after the lines were indexed, the upload returns `500 {"detail": "Internal Server Error"}` and the lines stay indexed.
 
 `file_id` is a new UUID4 hex string per upload. `blocks_total` is the number of distinct blocks in the file and `blocks_flagged` how many the model flagged (see the `anomalies` index).
+`format` is `"hdfs"`, `"bgl"` or `"unknown"`. Detection happens once per file
+from at most its first 20 nonblank lines. An unknown-format file is accepted
+with every line unparsed.
 
 The baseline model (`lookup-rule-hdfs-v1`) judges whole blocks. Uploads that start or end in the middle of blocks, such as the first 100k lines of the raw HDFS log, get more false flags: on that cut, about 8% of blocks are flagged and roughly a quarter of those are truly anomalous. Use `data/samples/hdfs_demo.log` (whole blocks) to demo anomaly flagging.
 
@@ -285,23 +316,26 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
 
 - `400 {"detail": "start must be an ISO 8601 date-time."}` (same for `end`)
 - `400 {"detail": "At most 200 block IDs are allowed."}`
-- `400 {"detail": "block_id must look like blk_123."}` (each value must match `blk_-?\d+`)
+- `400 {"detail": "block_id must be an HDFS block or BGL node ID."}` (each
+  value must match `blk_-?\d+` or
+  `bgl_node_[A-Z0-9][A-Z0-9:_-]{0,63}`)
 
-**`GET /api/logs/histogram`**: lines per time bucket for one file (US-5-T-1)
+**`GET /api/logs/histogram`**: lines and flagged blocks per time bucket for one file (US-5-T-1, US-5-T-6)
 
 Takes `file_id` (required), the same optional `q`, `level`, `start`, `end` and `block_id` filters as `GET /api/logs` with the same meaning, and an optional `interval`: one of `1m`, `5m`, `15m`, `1h`, `6h`, `1d`. Without `interval`, the server picks the smallest one that gives at most 200 buckets between the first and last matching line.
 
 ```json
 200 { "interval": "15m",
       "buckets": [ { "start": "2008-11-09T20:30:00", "total": 812,
-                     "levels": { "INFO": 790, "WARN": 22 } } ] }
+                     "levels": { "INFO": 790, "WARN": 22 }, "flagged": 3 } ] }
 ```
 
 - Buckets are sorted by `start` (UTC, aligned to the interval) and include empty buckets between the first and last matching line (`"total": 0, "levels": {}`). `total` is the sum of `levels`.
 - Lines without a timestamp (unparsed lines) aren't counted.
-- No matching lines (including an unknown `file_id`) returns `200` with `"buckets": []` and the requested interval, or `"1m"`.
+- `flagged` (US-5-T-6, #143) is the number of flagged blocks of the file (see the `anomalies` index) whose `first_timestamp` falls in the bucket. It is always a non-negative integer, `0` when none started there, and it is only added to the buckets above: no bucket is added or extended for anomalies. Only `start`, `end` and `interval` affect it. `q`, `level` and `block_id` filter lines, not blocks, so a bucket with `"total": 0` can have `flagged` above 0. Blocks without a `first_timestamp` (stored before US-5-T-2, or with no timestamped line) aren't counted; re-upload the file. A missing `anomalies` index gives `flagged: 0` in every bucket.
+- No matching lines (including an unknown `file_id`) returns `200` with `"buckets": []` and the requested interval, or `"1m"`; flagged blocks are not shown then.
 - `400 {"detail": "interval must be one of 1m, 5m, 15m, 1h, 6h, 1d."}`; the same `start`, `end` and `block_id` errors as `GET /api/logs`.
-- Search failures, partial or timed-out results, and buckets whose level counts don't add up to their line count use `500 {"detail": "Internal Server Error"}`, never a partial or empty histogram.
+- Search failures (lines or anomalies), partial or timed-out results, and buckets whose level counts don't add up to their line count use `500 {"detail": "Internal Server Error"}`, never a partial or empty histogram.
 
 **`GET /api/anomalies`** (#63)
 
@@ -351,7 +385,8 @@ stored anomaly verdict.
   and cites only returned lines. Token usage is not exposed.
 - Results are cached in `summaries` by file, block and configured model. A cache
   hit does not fetch log lines or call the language model. Both statuses cache.
-- `400 {"detail": "block_id must look like blk_123."}` for a malformed block.
+- `400 {"detail": "block_id must be an HDFS block or BGL node ID."}` for a
+  malformed HDFS block or BGL node unit ID.
 - `404 {"detail": "Block not found in this file."}` when the block has no lines
   in that file, including when the `logs` index is missing.
 - `422` (FastAPI's default) when `file_id` is missing.

@@ -15,11 +15,16 @@ HistogramReader = Callable[[str, LogFilters, str | None], Histogram]
 
 
 class HistogramBucket(BaseModel):
-    """Lines starting in one bucket; `total` is the sum of `levels`."""
+    """Lines starting in one bucket; `total` is the sum of `levels`.
+
+    `flagged` counts flagged blocks whose first line is in the bucket; it ignores
+    the text, level and block filters (US-5-T-6).
+    """
 
     start: str
     total: int
     levels: dict[str, int]
+    flagged: int
 
 
 class HistogramResponse(BaseModel):

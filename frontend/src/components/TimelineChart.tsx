@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { HistogramBucket, HistogramResponse } from '../api'
+import { overlappingBuckets, rangeForBuckets, utcTime, type TimelineRange } from '../timelineRange'
+import { useTimelineSelection } from './useTimelineSelection'
 
 const HEIGHT = 260
 const LEFT = 52
@@ -14,7 +16,7 @@ const SERIES = [
 
 /** The API's zone-less timestamps are UTC, not the browser's local time. */
 function utcDate(value: string): Date {
-  return new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`)
+  return new Date(utcTime(value))
 }
 
 function utcLabel(value: string): string {
@@ -29,13 +31,21 @@ function bucketDetails(bucket: HistogramBucket): string {
 }
 
 /** Presentational SVG: positions and counts come exclusively from histogram buckets. */
-function TimelineChart({ data }: { data: HistogramResponse }) {
+function TimelineChart({ data, range, onSelectRange }: {
+  data: HistogramResponse
+  range?: TimelineRange
+  onSelectRange?: (range: TimelineRange) => void
+}) {
   const id = useId()
   const chart = useRef<SVGSVGElement>(null)
   const [width, setWidth] = useState(800)
   const [focused, setFocused] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const buckets = data.buckets
+  const selection = useTimelineSelection(buckets.length, width, onSelectRange ? (anchor, cursor) => {
+    const next = rangeForBuckets(data, anchor, cursor)
+    if (next) onSelectRange(next)
+  } : undefined)
   useEffect(() => {
     if (!chart.current || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([entry]) => {
@@ -55,9 +65,15 @@ function TimelineChart({ data }: { data: HistogramResponse }) {
     : LEFT + (utcDate(bucket.start).getTime() - first) / (last - first) * (right - LEFT)
   const maximum = Math.max(1, ...buckets.map((bucket) => bucket.total))
   const y = (value: number) => BOTTOM - value / maximum * (BOTTOM - TOP)
-  const selected = buckets.find((bucket) => bucket.start === (hovered ?? focused))
+  const selected = buckets.find((bucket) => bucket.start === (hovered ?? focused ?? (selection.cursor !== null ? buckets[selection.cursor]?.start : null)))
   const indices = [...new Set(width < 520 ? [0, buckets.length - 1] : [0, Math.floor((buckets.length - 1) / 2), buckets.length - 1])]
   const missingFlags = buckets.some((bucket) => bucket.flagged === undefined)
+  const highlighted = selection.preview ?? overlappingBuckets(data, range)
+  const low = highlighted ? Math.min(...highlighted) : 0
+  const high = highlighted ? Math.max(...highlighted) : 0
+  const bandLeft = low === 0 ? LEFT : (x(buckets[low - 1]) + x(buckets[low])) / 2
+  const bandRight = high === buckets.length - 1 ? right : (x(buckets[high]) + x(buckets[high + 1])) / 2
+  const previewRange = selection.preview ? rangeForBuckets(data, ...selection.preview) : null
 
   return (
     <>
@@ -73,7 +89,8 @@ function TimelineChart({ data }: { data: HistogramResponse }) {
         <li><span className="timeline-flag" aria-hidden="true">◆</span> Flagged blocks</li>
       </ul>
       {missingFlags && <p className="timeline-note">Anomaly markers unavailable — counts are missing for some time buckets.</p>}
-      <svg ref={chart} className="timeline-chart" viewBox={`0 0 ${width} ${HEIGHT}`} role="group" aria-labelledby={`${id}-title ${id}-description`}>
+      {onSelectRange && <p id={`${id}-instructions`} className="timeline-note">Drag across the plot to filter whole time buckets. Keyboard: Left/Right or Home/End to move, Enter or Space to start and apply a range, Escape to cancel.</p>}
+      <svg ref={chart} className={`timeline-chart${onSelectRange ? ' timeline-selectable' : ''}`} viewBox={`0 0 ${width} ${HEIGHT}`} role="group" aria-labelledby={`${id}-title ${id}-description`} aria-describedby={onSelectRange ? `${id}-instructions` : undefined} tabIndex={onSelectRange ? 0 : undefined} {...selection.handlers}>
         <title id={`${id}-title`}>Log activity over time</title>
         <desc id={`${id}-description`}>Lines per bucket, starting at zero. Solid: total; dashed: WARN; dotted: ERROR. Diamonds label flagged block counts. Focus a time bucket for its values. All times are UTC.</desc>
         {[0, maximum / 2, maximum].map((value) => (
@@ -83,6 +100,7 @@ function TimelineChart({ data }: { data: HistogramResponse }) {
           </g>
         ))}
         <text className="timeline-axis-label" x={LEFT} y="18">Lines / bucket</text>
+        {highlighted && <rect className={`timeline-selection${selection.preview ? ' timeline-preview' : ''}`} aria-label={selection.preview ? 'Range preview' : 'Applied time range'} x={bandLeft} y={TOP} width={bandRight - bandLeft} height={BOTTOM - TOP} />}
         {SERIES.map((series) => (
           <g key={series.key} className={series.className} fill="none" strokeWidth="2" strokeDasharray={series.dash}>
             <polyline aria-label={`${series.label} lines`} points={buckets.map((bucket) => `${x(bucket)},${y(series.key === 'total' ? bucket.total : bucket.levels[series.key] ?? 0)}`).join(' ')} />
@@ -119,7 +137,9 @@ function TimelineChart({ data }: { data: HistogramResponse }) {
             </text>
           )
         })}
+        {onSelectRange && selection.cursor !== null && <line className="timeline-cursor" x1={x(buckets[selection.cursor])} x2={x(buckets[selection.cursor])} y1={TOP} y2={BOTTOM} />}
       </svg>
+      {previewRange && <p className="timeline-note" role="status">Range preview: {previewRange.start.replace('T', ' ')} – {previewRange.end.replace('T', ' ')} UTC. Release or confirm to apply.</p>}
       <p className="timeline-details" aria-live="polite">
         {selected ? bucketDetails(selected) : 'Hover over or focus a time bucket to inspect its counts. All times are UTC.'}
       </p>

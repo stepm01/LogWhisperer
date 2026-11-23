@@ -7,6 +7,7 @@ from typing import Any
 
 from opensearchpy import NotFoundError, OpenSearch
 
+from app.search.anomalies import INDEX_NAME as ANOMALIES_INDEX
 from app.search.client import get_client
 from app.search.mapping import INDEX_NAME
 from app.search.queries import LogFilters, build_logs_query
@@ -92,6 +93,48 @@ def build_histogram_query(
     }
 
 
+def build_flagged_query(file_id: str, filters: LogFilters, interval: str) -> dict[str, Any]:
+    """Flagged blocks of one file per bucket of their first line's time (US-5-T-6).
+
+    Only start and end apply, to ``first_timestamp``. Text, level and block
+    filters describe lines, and the anomalies index has none. The interval and
+    bucket format match the line histogram, so the buckets line up by start.
+    """
+    clauses: list[dict[str, Any]] = [
+        {"term": {"file_id": file_id}},
+        {"term": {"flagged": True}},
+    ]
+    bounds: dict[str, str] = {}
+    if filters.start is not None:
+        bounds["gte"] = filters.start.isoformat()
+    if filters.end is not None:
+        bounds["lte"] = filters.end.isoformat()
+    if bounds:
+        clauses.append({"range": {"first_timestamp": bounds}})
+    return {
+        "query": {"bool": {"filter": clauses}},
+        "size": 0,
+        "aggs": {
+            "flagged": {
+                "date_histogram": {
+                    "field": "first_timestamp",
+                    "fixed_interval": interval,
+                    "min_doc_count": 1,
+                    "format": BUCKET_FORMAT,
+                }
+            }
+        },
+    }
+
+
+def parse_flagged(response: dict[str, Any]) -> dict[str, int]:
+    """Bucket start -> number of flagged blocks that started in it."""
+    return {
+        bucket["key_as_string"]: bucket["doc_count"]
+        for bucket in response["aggregations"]["flagged"]["buckets"]
+    }
+
+
 def parse_histogram(response: dict[str, Any], interval: str) -> Histogram:
     """Turn the date_histogram response into the API's bucket list.
 
@@ -114,11 +157,11 @@ def parse_histogram(response: dict[str, Any], interval: str) -> Histogram:
     return Histogram(interval=interval, buckets=buckets)
 
 
-def _search(client: OpenSearch, body: dict[str, Any]) -> dict[str, Any]:
+def _search(
+    client: OpenSearch, body: dict[str, Any], index: str = INDEX_NAME
+) -> dict[str, Any]:
     """Reject partial or timed-out results instead of reporting wrong counts."""
-    response = client.search(
-        index=INDEX_NAME, body=body, allow_partial_search_results=False
-    )
+    response = client.search(index=index, body=body, allow_partial_search_results=False)
     if response.get("timed_out") or response["_shards"]["failed"]:
         raise RuntimeError("OpenSearch returned incomplete histogram results.")
     return response
@@ -129,10 +172,29 @@ def _epoch_ms(aggregation: dict[str, Any]) -> datetime | None:
     return None if millis is None else datetime.fromtimestamp(millis / 1000, UTC)
 
 
+def _read_flagged(
+    client: OpenSearch, file_id: str, filters: LogFilters, interval: str
+) -> dict[str, int]:
+    """Flagged counts by bucket start; a missing anomalies index means none."""
+    try:
+        response = _search(
+            client, build_flagged_query(file_id, filters, interval), ANOMALIES_INDEX
+        )
+    except NotFoundError as exc:
+        if exc.error != "index_not_found_exception":
+            raise
+        return {}
+    return parse_flagged(response)
+
+
 def read_histogram_with(
     client: OpenSearch, file_id: str, filters: LogFilters, interval: str | None
 ) -> Histogram:
-    """Run the range lookup and the histogram; incomplete results raise RuntimeError."""
+    """Run the range lookup, the line histogram and the flagged-block counts.
+
+    Incomplete results raise RuntimeError. Every returned bucket gets a
+    ``flagged`` count (0 when none), and no bucket is added for anomalies.
+    """
     ranges = _search(client, build_range_query(file_id, filters))
     first = _epoch_ms(ranges["aggregations"]["first"])
     last = _epoch_ms(ranges["aggregations"]["last"])
@@ -140,7 +202,12 @@ def read_histogram_with(
         return Histogram(interval=interval or DEFAULT_INTERVAL)
     chosen = interval or choose_interval(first, last)
     response = _search(client, build_histogram_query(file_id, filters, chosen))
-    return parse_histogram(response, chosen)
+    histogram = parse_histogram(response, chosen)
+    if histogram.buckets:
+        flagged = _read_flagged(client, file_id, filters, chosen)
+        for bucket in histogram.buckets:
+            bucket["flagged"] = flagged.get(bucket["start"], 0)
+    return histogram
 
 
 def read_histogram(
