@@ -28,7 +28,7 @@ With the defaults the result is 100,001 lines (3,371 WARN) from 5,131 blocks, 15
 
 **Options:** `--target-lines`, `--anomalies`, `--seed`, `--data-dir`, `--split`, `--out-dir` (see `--help`).
 
-**Tests:** CI doesn't run these yet. Run them with the backend's virtual environment:
+**Tests:** CI runs these (the "Eval and scripts" job, with `eval/tests`). To run them yourself, use the backend's virtual environment:
 
 ```bash
 backend/.venv/bin/pytest scripts/tests
