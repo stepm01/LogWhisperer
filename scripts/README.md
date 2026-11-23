@@ -33,3 +33,46 @@ With the defaults the result is 100,001 lines (3,371 WARN) from 5,131 blocks, 15
 ```bash
 backend/.venv/bin/pytest scripts/tests
 ```
+
+## `make_bgl_sample.py`: BGL demo sample (#139)
+
+Writes the BGL files everyone builds and tests Story 8 on, the way `hdfs_demo.log` works for HDFS. Loghub's BGL (Blue Gene/L supercomputer logs, 4,747,963 lines) starts every line with a **label**: `-` for a normal line, otherwise an alert category. A real system doesn't write that column and it gives the answer away, so the script splits it off.
+
+**Needs:** Python 3.11+ (standard library only) and BGL unzipped into `data/raw/BGL/`:
+
+```bash
+mkdir -p data/raw/BGL && cd data/raw/BGL
+curl -L -o BGL.zip "https://zenodo.org/records/8196385/files/BGL.zip?download=1"   # 57.5 MB
+md5 -q BGL.zip          # macOS; on Linux: md5sum BGL.zip. Expect 4452953c470f2d95fcb32d5f6e733f7a
+unzip BGL.zip           # BGL.log is 743 MB
+cd ../../..
+```
+
+```bash
+python3 scripts/make_bgl_sample.py
+```
+
+It takes about a second and writes:
+
+| File | Contents | SHA-256 |
+|---|---|---|
+| `data/samples/bgl_demo.log` | 100,000 lines (17.6 MB) **without** the label column: this is what users upload | `22ded835cd2225a2e6ac27cce853bb656c5bf93e30e425e939fdb4dae2e5456e` |
+| `data/samples/bgl_demo_labels.csv` | `line_no,label`, one row per line of `bgl_demo.log` (`-` for normal, else the alert category). For training and evaluation only | `37c6d9d513d7b4e3489c6fc5fd984ffa585375059ac211267258f89dca3b436d` |
+
+If your hashes differ, the input or the options differ (check `BGL.zip`'s MD5 first). The same inputs and options always give byte-identical files.
+
+**How it picks lines:**
+- One contiguous slice, so lines stay in their original order and each node's sequence stays intact.
+- The 100,000-line window with the **most distinct alert categories**, tried every 10,000 lines (the earliest wins a tie). With the defaults that is lines 4,180,001 to 4,280,000 of `BGL.log` (2005-11-10 to 2005-11-24): 14,793 alert lines (14.8%) in 21 of the 41 categories. The first 100,000 lines of BGL have only 4, so they don't show much.
+- `line_no` in the labels file is the 1-based line of `bgl_demo.log`, the same number the app assigns when you upload it.
+- A label belongs to a **line**. The app scores one unit per node (Spike #140), so mark a node anomalous when any of its lines has a label other than `-`.
+
+**What the app makes of it** (the BGL parser, US-8-T-1): format detected as `bgl`; 99,988 of 100,000 lines parse into 7,047 node units. The other 12 lines are real Loghub lines whose node field is `-` (for example "Kill job 48960 timed out. Block freed."). They are labeled normal and stay unparsed.
+
+**Options:** `--lines`, `--step`, `--start` (a 0-based line offset, to take a specific slice instead), `--data-dir`, `--out-dir` (see `--help`). Other options give different hashes.
+
+**Tests:** `scripts/tests/test_make_bgl_sample.py`, on a tiny made-up file. Run them with the backend's virtual environment:
+
+```bash
+backend/.venv/bin/pytest scripts/tests
+```
