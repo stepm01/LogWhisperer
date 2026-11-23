@@ -58,7 +58,19 @@ of text/level/block filters, and omits blocks without timestamps. Final contract
 confirmation and real demo marker alignment remain pending #143; the optional
 frontend field is rollout compatibility, not a backend contract change.
 
-Drag-to-filter belongs to #100 and is not part of this chart change.
+Drag across the plot to select whole time buckets (#100). The dashed preview
+applies on release; reversing direction works too. A 15-minute selection of
+20:30 and 20:45 sets From to 20:30 and To to 20:59 UTC, excluding the next
+bucket at 21:00. The URL, time fields, log count and table stay synchronized.
+Other filters and page size remain; selection resets pagination to page 1.
+
+For keyboard selection, focus the plot, move with Left/Right or Home/End,
+press Enter/Space to anchor, move to the other endpoint, then press Enter/Space
+again to apply. Escape cancels an unfinished selection. Touch supports
+horizontal selection and preserves vertical page scrolling. Manual From/To
+edits highlight overlapping buckets without changing the entered bounds.
+**Clear range** removes only time filters and is available even if the chart
+is empty, loading or failed. Exact UTC bounds appear above the chart.
 
 ## Checks
 

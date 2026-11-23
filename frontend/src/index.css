@@ -1048,3 +1048,24 @@ select:hover:not(:disabled) {
 @media (max-width: 520px) {
   .timeline { padding: 10px; }
 }
+
+.timeline-selectable {
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.timeline-selection {
+  fill: color-mix(in srgb, var(--focus) 12%, transparent);
+  stroke: var(--focus);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.timeline-preview { stroke-dasharray: 5 3; }
+.timeline-cursor {
+  stroke: var(--focus);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  pointer-events: none;
+}
