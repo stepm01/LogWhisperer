@@ -77,6 +77,31 @@ jobs:
       - name: Test
         run: pytest training/tests
 
+  tools:
+    name: Eval and scripts (ruff + pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      # eval/ reuses the app's query and answer code (it imports app.ask), so it
+      # needs the backend's dependencies. scripts/ is standard library only.
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      # Neither folder has a ruff config of its own, so reuse the backend's.
+      - name: Lint
+        run: ruff check --config backend/pyproject.toml eval scripts
+
+      # These tests use made-up logs and fakes: no dataset, OpenSearch or API key.
+      - name: Test
+        run: pytest eval/tests scripts/tests
+
   frontend:
     name: Frontend (eslint + build)
     runs-on: ubuntu-latest
