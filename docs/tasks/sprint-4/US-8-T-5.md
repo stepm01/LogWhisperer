@@ -18,9 +18,20 @@ scored" and drops any unit ID that isn't `blk_…` from the URL. A BGL upload
 therefore cannot be filtered by its own levels (`WARNING`, `SEVERE`, `FATAL`,
 `FAILURE`) and loses its selected node on reload.
 
-This slice makes those screens follow the file. The levels a file actually has
-come from one unfiltered histogram request per file, so they survive a reload;
-the unit kind comes from the IDs the anomalies endpoint returns.
+This slice makes those screens follow the file's format: the `format` field the
+upload response already carries (#141), falling back to the scored unit IDs
+after a reload, when that response is gone.
+
+**Correction made on 2026-11-23, before any code was written.** This file first
+said the levels would come from one unfiltered histogram request per file. PR
+#165 (US-5-T-3, merged 21 November) guarantees that this page never sends an
+unfiltered histogram, because that would show every line while the view is
+filtered to flagged blocks. The original approach would have broken that merged
+guarantee and the five tests covering it. The `format` field is the contract
+field added for this purpose and needs no request at all. The specs and
+acceptance criteria 1, 5, 6 and 7 below were rewritten to match; nothing else
+changed, the `US-8-T-5-base` commit and tag are untouched, and no
+implementation existed when this correction was made.
 
 Out of scope:
 - parsing BGL (#141), event IDs (#142), training (#144) and scoring BGL
@@ -36,9 +47,12 @@ Out of scope:
   - `severityOf(level)` → `'info' | 'warn' | 'error'`: `WARN` and `WARNING` are
     `warn`; `SEVERE`, `ERROR`, `FATAL` and `FAILURE` are `error`; anything else,
     including `null`, is `info`.
-  - `levelsInFile(histogram)`: the levels with a non-zero count in any bucket,
-    in `ALL_LEVELS` order, then any unknown level alphabetically. No buckets
-    gives `[]`.
+  - `levelsForFormat(format)`: the levels that format can produce, in severity
+    order — `INFO`, `WARN`, `ERROR` for `hdfs`, and `INFO`, `WARNING`,
+    `SEVERE`, `ERROR`, `FATAL`, `FAILURE` for `bgl`. An unknown format gets the
+    HDFS levels, so nothing changes when the format isn't known.
+  - `formatOf(reported, unitIds)`: `reported` when the upload said `hdfs` or
+    `bgl`, otherwise `unitKindOf(unitIds)`.
   - `chartSeries(levels)`: the series for the timeline — always `Total`, then at
     most two level series, the most severe present in the `warn` group and in
     the `error` group. An HDFS file keeps `Total`, `WARN`, `ERROR`.
@@ -57,11 +71,11 @@ Out of scope:
   checkbox for each in the given order. Without the prop it offers `LEVELS`,
   so the HDFS screens are unchanged. Toggling keeps the order of the offered
   list and never drops a selected level that the list doesn't contain.
-- **`LogsPage`** requests one unfiltered histogram per file at interval `1d`
-  when the page opens, and passes `levelsInFile(...)` to `FilterBar`. While
-  that request is in flight, or if it fails or returns no buckets, the bar
-  offers `LEVELS`. The request is aborted when the page unmounts, and a
-  filter change does not repeat it.
+- **`LogsPage`** takes the format from `formatOf(upload?.format, flagged unit
+  IDs)` and passes `levelsForFormat(...)` to `FilterBar` and the timeline. It
+  sends no request of its own for this: `upload.format` is already in history
+  state and the flagged IDs are already fetched. An unknown format offers
+  `LEVELS`.
 - **`TimelineChart`** takes the same `levels` and draws `chartSeries(levels)`.
   Its tooltip names the drawn level series and their counts, not `WARN` and
   `ERROR` by name.
@@ -84,8 +98,8 @@ Out of scope:
   and `npm test` from `frontend/`.
 
 ## Acceptance criteria
-1. `levelsInFile` returns a BGL file's levels in severity order and leaves out
-   levels with no lines; a histogram with no buckets returns `[]`.
+1. `levelsForFormat` returns the six BGL levels in severity order for `bgl`,
+   and the three HDFS levels for `hdfs` and for an unknown format.
 2. `severityOf` reads `WARNING` as a warning and `SEVERE`, `FATAL` and
    `FAILURE` as errors, and the log table gives those rows the warning and
    error styles.
@@ -93,12 +107,12 @@ Out of scope:
    empty or mixed list.
 4. The filter bar offers the levels it is given, in order, and offers the three
    HDFS levels when it is given none.
-5. On a BGL file the log page offers the file's own levels; on an HDFS file it
+5. On a BGL upload the log page offers the BGL levels; on an HDFS upload it
    offers `INFO`, `WARN` and `ERROR`.
-6. The log page asks for the file's levels once, without filters, and changing a
-   filter does not ask again.
-7. If that request fails or returns no buckets, the filter bar still offers the
-   three HDFS levels.
+6. After a reload, when the upload response is gone, the page takes the format
+   from the scored unit IDs and still offers the right levels.
+7. The page sends no request of its own for the format, and an unknown format
+   leaves the filter bar offering the three HDFS levels.
 8. `readParams` keeps a `bgl_node_…` block and a BGL level from the URL, and
    still drops a value that is neither.
 9. The timeline draws Total plus the most severe warning and error level the
