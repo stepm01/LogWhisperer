@@ -41,7 +41,7 @@ Score: accuracy on the evaluation questions (see #6).
 
 ## GPU spending
 
-Budget cap: [agree before Sprint 4]
+Budget cap: **$0 for GPUs** (fine-tuning runs on Kaggle or Colab's free GPUs) and **$5 for API calls** (generating extra training pairs), agreed by the Product Owner on 2026-11-23 in [#137](https://github.com/stepm01/LogWhisperer/issues/137). Record every run here, including free ones.
 
 | Date | Who | Service | Hours | Cost |
 |---|---|---|---|---|
