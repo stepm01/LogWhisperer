@@ -101,9 +101,45 @@ describe('A BGL file on the log screens', () => {
   it('US-8-T-5 AC7 falls back to the HDFS levels when nothing says what the format is', async () => {
     vi.mocked(fetchFlaggedBlocks).mockResolvedValue(new Map())
     vi.mocked(getAnomalies).mockResolvedValue({ total: 0, page: 1, page_size: 10, model: '', items: [] })
+    // Nothing scored and no unit ID on any line: the format is genuinely unknown.
+    vi.mocked(getLogs).mockResolvedValue({
+      total: 1, page: 1, page_size: 50,
+      items: [{ ...bglLine, level: null, parsed: false, block_ids: [] }],
+    })
     openPage(null)
     expect(await screen.findByRole('columnheader', { name: 'Timestamp (UTC)' })).toBeVisible()
     expect(levelChoices()).toEqual(['INFO', 'WARN', 'ERROR'])
+  })
+
+  it('US-8-T-5 AC6 offers the BGL levels when scored nodes exist but none is flagged', async () => {
+    // A direct visit with no upload history: fetchFlaggedBlocks is empty, so the
+    // format has to come from the IDs on the lines themselves.
+    vi.mocked(fetchFlaggedBlocks).mockResolvedValue(new Map())
+    vi.mocked(getAnomalies).mockResolvedValue({
+      total: 1, page: 1, page_size: 10, model: 'lookup-rule-bgl-v1',
+      items: [{ ...bglUnit, flagged: false }],
+    })
+    openPage(null, '?level=SEVERE')
+    expect(await screen.findByRole('columnheader', { name: 'Timestamp (UTC)' })).toBeVisible()
+    expect(levelChoices()).toEqual(['INFO', 'WARNING', 'SEVERE', 'ERROR', 'FATAL', 'FAILURE'])
+    // The restored filter has a checkbox to clear it.
+    const search = screen.getByRole('search', { name: 'Filter lines' })
+    expect(within(search).getByRole('checkbox', { name: 'SEVERE' })).toBeChecked()
+  })
+
+  it('US-8-T-5 AC9 charts the error level the file has, not the most severe BGL level', async () => {
+    vi.mocked(getHistogram).mockResolvedValue({
+      interval: '1h',
+      buckets: [
+        { start: '2005-06-03T15:00:00', total: 9, levels: { INFO: 7, SEVERE: 2 }, flagged: 1 },
+        { start: '2005-06-03T16:00:00', total: 4, levels: { INFO: 3, SEVERE: 1 }, flagged: 0 },
+      ],
+    })
+    openPage({ upload })
+    const chart = await screen.findByRole('group', { name: /Log activity over time/ })
+    expect(within(chart).getByLabelText('SEVERE lines')).toBeInTheDocument()
+    expect(within(chart).queryByLabelText('FAILURE lines')).toBeNull()
+    expect(within(chart).getAllByLabelText(/SEVERE 2/)[0]).toBeInTheDocument()
   })
 
   it('US-8-T-5 AC8 keeps a BGL node selected from the URL', async () => {

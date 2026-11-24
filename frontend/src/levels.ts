@@ -35,6 +35,24 @@ export function severityOf(level: string | null | undefined): Severity {
   return (level && SEVERITY[level]) || 'info'
 }
 
+/**
+ * The levels that appear in a histogram, in severity order. This is what the
+ * file really contains, so the timeline charts the levels it has rather than
+ * every level its format allows. Any level outside ALL_LEVELS follows,
+ * alphabetically.
+ */
+export function levelsInFile(histogram: { buckets: { levels: Record<string, number> }[] } | null): string[] {
+  const present = new Set<string>()
+  for (const bucket of histogram?.buckets ?? []) {
+    for (const [level, count] of Object.entries(bucket.levels)) {
+      if (count > 0) present.add(level)
+    }
+  }
+  const known: string[] = ALL_LEVELS.filter((level) => present.has(level))
+  const rest = [...present].filter((level) => !known.includes(level)).sort()
+  return [...known, ...rest]
+}
+
 /** The levels each format can produce, from AGENTS.md's two format sections. */
 const FORMAT_LEVELS: Record<UnitKind, string[]> = {
   hdfs: ['INFO', 'WARN', 'ERROR'],

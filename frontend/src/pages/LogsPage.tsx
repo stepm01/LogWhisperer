@@ -130,9 +130,11 @@ function LogsPage({ fileId }: { fileId: string }) {
     return () => controller.abort()
   }, [fileId, attempt])
 
-  // HDFS or BGL: what the upload reported, or the scored unit IDs after a
-  // reload. The screens follow it instead of assuming HDFS (#146).
-  const unitKind = formatOf(upload?.format, [...(flagged?.keys() ?? [])])
+  // HDFS or BGL: what the upload reported, or the unit IDs after a reload.
+  // Flagged units first, then the IDs on the lines themselves, so a file whose
+  // nodes were all scored normal still shows its own levels (#146).
+  const unitIds = [...(flagged?.keys() ?? []), ...(result?.data?.items ?? []).flatMap((line) => line.block_ids)]
+  const unitKind = formatOf(upload?.format, unitIds)
   const fileLevels = levelsForFormat(unitKind)
   const flaggedCount = flagged?.size ?? 0
   const flaggedFilterError = flaggedOnly

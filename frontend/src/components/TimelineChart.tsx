@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { HistogramBucket, HistogramResponse } from '../api'
-import { chartSeries, unitNoun, type Series, type UnitKind } from '../levels'
+import { chartSeries, levelsInFile, unitNoun, type Series, type UnitKind } from '../levels'
 import { overlappingBuckets, rangeForBuckets, utcTime, type TimelineRange } from '../timelineRange'
 import { useTimelineSelection } from './useTimelineSelection'
 
@@ -39,7 +39,10 @@ function TimelineChart({ data, range, onSelectRange, levels = [], unit = 'unknow
   levels?: string[]
   unit?: UnitKind
 }) {
-  const series = chartSeries(levels.length ? levels : ['INFO', 'WARN', 'ERROR'])
+  // The levels these buckets actually contain, so a file with SEVERE but no
+  // FAILURE charts SEVERE. `levels` is only the fallback for empty buckets.
+  const present = levelsInFile(data)
+  const series = chartSeries(present.length ? present : levels.length ? levels : ['INFO', 'WARN', 'ERROR'])
   const noun = unitNoun(unit)
   const id = useId()
   const chart = useRef<SVGSVGElement>(null)
