@@ -17,6 +17,7 @@ import {
   type Filters,
   type LogParams,
 } from '../logParams'
+import { formatOf, levelsForFormat } from '../levels'
 import { navigate, replaceSearch, useSearch } from '../router'
 
 const MAX_BLOCK_IDS = 200
@@ -129,6 +130,10 @@ function LogsPage({ fileId }: { fileId: string }) {
     return () => controller.abort()
   }, [fileId, attempt])
 
+  // HDFS or BGL: what the upload reported, or the scored unit IDs after a
+  // reload. The screens follow it instead of assuming HDFS (#146).
+  const unitKind = formatOf(upload?.format, [...(flagged?.keys() ?? [])])
+  const fileLevels = levelsForFormat(unitKind)
   const flaggedCount = flagged?.size ?? 0
   const flaggedFilterError = flaggedOnly
     ? flaggedError
@@ -258,7 +263,7 @@ function LogsPage({ fileId }: { fileId: string }) {
 
       <AskPanel fileId={fileId} onRevealLine={revealEvidence} />
 
-      <FilterBar filters={filters} onChange={changeFilters} />
+      <FilterBar filters={filters} onChange={changeFilters} levels={fileLevels} />
 
       <div className="toolbar">
         <label className="check">
@@ -274,6 +279,8 @@ function LogsPage({ fileId }: { fileId: string }) {
       </div>
 
       <LogTimeline
+        levels={fileLevels}
+        unit={unitKind}
         range={{ start: filters.start, end: filters.end }}
         onSelectRange={(range) => changeFilters({ ...filters, ...range })}
         onClearRange={() => changeFilters({ ...filters, start: '', end: '' })}
