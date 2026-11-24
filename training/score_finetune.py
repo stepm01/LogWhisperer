@@ -236,7 +236,13 @@ def main(
             pass
 
     summary = summarize(results)
-    report = {"run": args.run, "predictions": str(path), **summary, "results": results}
+    # Name where the predictions came from without a local (home folder) path.
+    source = (
+        args.predictions.name
+        if args.predictions
+        else f"{os.environ.get('HF_REPO') or DEFAULT_HF_REPO}/{args.run}/predictions.jsonl"
+    )
+    report = {"run": args.run, "predictions": source, **summary, "results": results}
     args.out_dir.mkdir(parents=True, exist_ok=True)
     out = args.out_dir / f"{args.run}_validation.json"
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

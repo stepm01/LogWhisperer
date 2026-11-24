@@ -39,10 +39,20 @@ Score: accuracy on the evaluation questions (see #6).
 | 2026-11-19 | eval-questions_v1-claude-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | First live run of the 30 questions, before US-4-T-8: 10 answers rejected for lacking a supporting line, 1 scorer miss | 19/30 (63%) | 4.5 s | $0.086 | — | — |
 | 2026-11-19 | eval-questions_v1-claude-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | US-4-T-8: answer step cites lines that show aggregation results; scorer citation fix | 30/30 (100%) | 3.8 s | $0.080 | — | — |
 
+## Fine-tuned question model runs (#151)
+
+Our model writes the OpenSearch query from the app's prompt, as the API model does in the query step. Scores come from `training/score_finetune.py`: each of the 32 validation pairs from #150 is checked against the indexed demo sample. The three columns are output that parses as the app's `GeneratedQuery`, output that passes `guard_query`, and the right answer.
+
+| Date | Run name | Who | Base model | Data | Valid JSON | Passes guard | Right answer | GPU | W&B | Model |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-23 | query-lora-qwen25-coder-1p5b-v1 | @stepm01 | `Qwen/Qwen2.5-Coder-1.5B-Instruct`, LoRA r=16, 3 epochs | 128 training pairs | 32/32 (100%) | 32/32 (100%) | 32/32 (100%): aggregation 11/11, count 12/12, lines 6/6, unsupported 3/3 | Free T4, 0.31 h | [idqoxvgb](https://wandb.ai/log-whisperer/logwhisperer/runs/idqoxvgb) | [HF](https://huggingface.co/logwhisperer-models/logwhisperer/tree/main/query-lora-qwen25-coder-1p5b-v1) |
+
+**Read 32/32 with care.** Each validation pair reuses a training template with the same values and only new wording. All 32 of their target queries also appear in the training pairs, and the model wrote 31 of them character for character. So this run shows the model maps reworded questions to the right query and always writes safe, valid JSON. It does not show that the model handles new kinds of questions. The real test is the 65-question evaluation set, which leaves out every pair's question and answer. That run needs our model served in the app (#152) and is compared with the API model in #154.
+
 ## GPU spending
 
 Budget cap: [agree before Sprint 4]
 
 | Date | Who | Service | Hours | Cost |
 |---|---|---|---|---|
-| | | | | |
+| 2026-11-23 | @stepm01 | Free T4 notebook: #151 run `query-lora-qwen25-coder-1p5b-v1` (0.31 h), plus an earlier attempt stopped after 0.18 h and one that failed at startup | 0.5 | $0 |
