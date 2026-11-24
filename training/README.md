@@ -96,6 +96,35 @@ python training/pairs.py                  # writes training/pairs/
 - **Same sample, same files:** rerunning gives byte-identical pair files. The command stops with exit code 1 and writes nothing if the sample's SHA-256 is wrong, OpenSearch can't be reached, or fewer than 100 pairs are verified.
 - **Not yet:** more pairs written by the API model and checked the same way (decision §6). That waits for the fine-tuning budget cap (#137).
 
+## Fine-tuning the question model (#151)
+
+Story 10 trains a small open model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with LoRA to write the OpenSearch queries the API model writes today, using the pairs above. It runs on a free Kaggle or Colab T4 GPU. Our GitHub repo is private, so the notebook gets the script, config and pairs from the team's private Hugging Face repo.
+
+1. **Upload the bundle** (laptop, `HF_TOKEN` in `.env`):
+   ```bash
+   python training/finetune.py bundle --config training/configs/query_lora_qwen25_coder_1p5b.yaml
+   ```
+   It uploads `finetune.py`, the config, `requirements-finetune.txt` and the two pair files to `bundles/<run_name>/`.
+2. **Train** with `training/kaggle_finetune.ipynb` on Kaggle (or Colab):
+   - Upload the notebook to Kaggle.
+   - Turn on a T4 GPU and Internet.
+   - Add `HF_TOKEN` and `WANDB_API_KEY` as notebook secrets.
+   - Run all cells; one run takes about 15–30 minutes.
+   - Only the answer part of each pair is learned; the prompt is masked.
+   - The run logs to W&B, then uploads `<run_name>/` to Hugging Face. That folder holds the adapter, `predictions.jsonl` (the model's answers to the 32 validation questions) and `metrics.json` (losses, GPU name, GPU hours).
+3. **Score** (laptop, OpenSearch running):
+   ```bash
+   python training/score_finetune.py --run query-lora-qwen25-coder-1p5b-v1
+   ```
+   Each answer is checked the way `pairs.py` checks a pair. It reports three rates, overall and per answer type:
+   - valid JSON;
+   - passes `guard_query`;
+   - right answer.
+
+   It writes `training/results/<run_name>_validation.json`. Record the rates and GPU hours in `docs/results.md`.
+
+`requirements-finetune.txt` is only for the GPU notebook; CI and the tests don't need it.
+
 ## FAQ
 
 ### Do we train on top of each other's models?
