@@ -398,7 +398,7 @@ stored anomaly verdict.
 
 - `200` with the JSON of the file at `ACCURACY_REPORT_PATH` (default `eval/results/latest_report.json`), unchanged; its format is in "Accuracy report" below.
 - `404 {"detail": "No accuracy report yet."}` when the file doesn't exist.
-- `500 {"detail": "The accuracy report can't be read."}` when it isn't valid JSON or isn't an object with `questions` and `detector`.
+- `500 {"detail": "The accuracy report can't be read."}` when it isn't valid JSON or doesn't match the format below: every field the page reads must be present with its type (strings for `generated_at` and the model and set names, whole numbers of 0 or more for `total` and `correct` in `questions` and each `by_answer_type` entry, numbers for each split's `precision`, `recall` and `f1`). Extra fields are allowed and returned.
 - Read-only: the endpoint never writes or regenerates the report. The path comes from the `get_accuracy_report` dependency so tests can use a temporary file.
 
 **`POST /api/ask`** (#69): JSON body `{"file_id": "3f2a9c...", "question": "How many ERROR lines are there?"}`

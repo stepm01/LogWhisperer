@@ -83,6 +83,69 @@ def test_US_6_T_6_unreadable_report_is_500(report_path: Path, content: str) -> N
     assert response.json() == {"detail": "The accuracy report can't be read."}
 
 
+def broken(path: str, value: object) -> dict:
+    """REPORT with the value at a dotted path replaced (or removed for DELETE)."""
+    report = json.loads(json.dumps(REPORT))
+    *parents, last = path.split(".")
+    node = report
+    for part in parents:
+        node = node[part]
+    if value is DELETE:
+        del node[last]
+    else:
+        node[last] = value
+    return report
+
+
+DELETE = object()
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        ("questions", None),  # the case from review: {"questions": null, "detector": {}}
+        ("detector", {}),
+        ("generated_at", None),
+        ("questions.by_answer_type", None),
+        ("questions.by_answer_type", []),
+        ("questions.by_answer_type.count", None),
+        ("questions.by_answer_type.count.correct", "11"),
+        ("questions.total", DELETE),
+        ("questions.correct", -1),
+        ("questions.total", True),
+        ("questions.model", None),
+        ("questions.set", DELETE),
+        ("detector.model", 3),
+        ("detector.splits", None),
+        ("detector.splits.hdfs_v1", "0.99"),
+        ("detector.splits.hdfs_v1.f1", DELETE),
+        ("detector.splits.hdfs_v2.precision", "0.956"),
+    ],
+)
+def test_US_6_T_6_malformed_nested_sections_are_500(
+    report_path: Path, path: str, value: object
+) -> None:
+    report_path.write_text(json.dumps(broken(path, value)), encoding="utf-8")
+
+    response = client.get("/api/accuracy")
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "The accuracy report can't be read."}
+
+
+def test_US_6_T_6_whole_number_scores_and_empty_sections_are_valid(
+    report_path: Path,
+) -> None:
+    report = broken("detector.splits.hdfs_v2.recall", 1)
+    report["questions"]["by_answer_type"] = {}
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+
+    response = client.get("/api/accuracy")
+
+    assert response.status_code == 200
+    assert response.json() == report
+
+
 def test_US_6_T_6_report_path_comes_from_the_environment(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
