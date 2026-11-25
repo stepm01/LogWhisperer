@@ -53,4 +53,4 @@ Story 7: summaries from `summarize_block` (#107), rated by hand against each blo
 
 | Date | Who | Model | Blocks | Result | Cost |
 |---|---|---|---|---|---|
-| 2026-11-20 | @stepm01 | `claude-haiku-5-5` | 10 flagged blocks from `hdfs_demo.log`, 10 different anomaly patterns | 7 summarized: 6 correct, 1 partly correct; 3 "insufficient evidence": 2 reasonable, 1 missed a WARN line. Every cited line exists and supports its sentence; at most 4 sentences. | $0.007 |
+| 2026-11-20 | @stepm01 | `claude-haiku-5-5` | 10 flagged blocks from `hdfs_demo.log`, 10 different anomaly patterns | 7 summarized: 6 correct, 1 partly correct; 3 "insufficient evidence": 2 reasonable, 1 missed a WARN line. **Citations:** every cited line number is a real line of its block. **Support:** every claim but one is supported by its cited lines. The exception is block 6: it says the deleted replica was 10.251.123.33's, but the cited "Deleting block" lines don't name a node (an unsupported attribution, hence "partly correct"). At most 4 sentences. | $0.007 |
