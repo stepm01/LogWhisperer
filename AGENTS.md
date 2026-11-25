@@ -131,18 +131,23 @@ class ParsedLine(BaseModel):
     raw: str                        # the original line, always kept
     parsed: bool                    # False -> only line_no and raw are meaningful
     block_ids: list[str] = []
-    event_id: str | None = None     # Loghub E1–E29; None if unparsed or unmatched
+    event_id: str | None = None     # HDFS E1–E29 / BGL B1–B120; None if unparsed or unmatched
 
 class LogLine(ParsedLine):
     file_id: str
 ```
 
 For HDFS, `event_id` is assigned by matching the parsed message against the 29
-canonical Loghub HDFS_v1 templates. BGL event matching is added by #142; until
-then a parsed BGL line has `event_id: None`. An unmatched message can still have
-`parsed: true`; its other fields remain valid. Existing documents without
-`event_id` are read as `None`. Raw text, unit IDs and line numbering are
-preserved.
+canonical Loghub HDFS_v1 templates (E1–E29). For BGL (#142), the parser matches
+the message against Loghub's 120 canonical BGL templates and maps source
+`E<n>` to `B<n>` (B1–B120), so IDs never collide with HDFS. Canonical `<*>`
+wildcards cover variable numeric, hex, node, IP and path values while fixed
+literal text remains significant. Both parsers reuse compiled matchers and
+match only the parsed message, independent of any Loghub label. An unmatched
+message can still have `parsed: true` with `event_id: None`; its other fields
+remain valid. Existing documents without `event_id` are read as `None`. Raw
+text, unit IDs and line numbering are preserved. Re-upload old BGL files to
+assign their event IDs; there is no backfill or index mapping change.
 
 ### OpenSearch index `logs`
 
@@ -239,6 +244,11 @@ document. A missing index or document is a cache miss, not an error.
 - `backend/app/parsing`: `EventMatcher().match(message: str) -> str | None`;
   `EventMatcher().event_ids` lists the canonical IDs in the spike's lexicographic
   column order for event-count vectors. The parser reuses one compiled matcher.
+- `backend/app/parsing`: `BglEventMatcher().match(message: str) -> str | None`
+  matches canonical BGL messages to B1–B120. `BglEventMatcher().event_ids`
+  supplies the complete BGL event-vector column order, lexicographically sorted
+  (`B1`, `B10`, `B100`, ...), for #144/#145. The BGL parser reuses one compiled
+  matcher; model consumers must use this BGL namespace/order rather than HDFS's.
 - `backend/app/search`: `index_lines(file_id: str, lines: list[ParsedLine]) -> int` (returns the number indexed; creates the index with the mapping if missing)
 - `backend/app/anomaly`:
   - `AnomalyModel`: `name: str` and `score(sequences: Sequence[Sequence[str]]) -> list[BlockScore]`. It takes the ordered event IDs of many blocks at once and returns one `BlockScore(score, flagged)` per block, so the LSTM (#61) can replace the baseline without changing the API.
