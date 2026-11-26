@@ -50,6 +50,11 @@ class LookupRuleModel:
     patterns it was trained on, and it judges whole blocks: a block cut short by
     an upload that starts or ends mid-block is more likely to look unseen.
     A block with no matched events has nothing to judge, so it isn't flagged.
+
+    Two optional settings (US-8-T-6, the BGL v2 rule) change what is compared:
+    ``counted_events`` limits the counts to those events, so an event never seen
+    in training can't flag a block by itself, and ``count_cap`` caps each count.
+    Without them (every HDFS model file) all events count and nothing is capped.
     """
 
     def __init__(
@@ -57,11 +62,17 @@ class LookupRuleModel:
         name: str,
         event_ids: Sequence[str],
         normal_vectors: set[tuple[int, ...]],
+        counted_events: Sequence[str] | None = None,
+        count_cap: int | None = None,
     ) -> None:
         self.name = name
         self.event_ids = list(event_ids)
-        self._column = {event_id: index for index, event_id in enumerate(self.event_ids)}
+        counted = set(self.event_ids if counted_events is None else counted_events)
+        self._column = {
+            event_id: index for index, event_id in enumerate(self.event_ids) if event_id in counted
+        }
         self._normal_vectors = normal_vectors
+        self._cap = count_cap
 
     def score(self, sequences: Sequence[Sequence[str]]) -> list[BlockScore]:
         results = []
@@ -71,6 +82,8 @@ class LookupRuleModel:
                 column = self._column.get(event_id)
                 if column is not None:
                     counts[column] += 1
+            if self._cap is not None:
+                counts = [min(count, self._cap) for count in counts]
             unseen = any(counts) and tuple(counts) not in self._normal_vectors
             results.append(BlockScore(score=1.0 if unseen else 0.0, flagged=unseen))
         return results
@@ -94,6 +107,14 @@ class LookupRuleModel:
             if any(len(row) != len(event_ids) for row in vectors):
                 raise ValueError("a vector doesn't have one count per event ID")
             name = str(data["name"])
+            counted = data.get("counted_events")
+            if counted is not None:
+                counted = [str(event_id) for event_id in counted]
+                if not set(counted) <= set(event_ids):
+                    raise ValueError("counted_events has an ID that isn't in event_ids")
+            cap = data.get("count_cap")
+            if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap < 1):
+                raise ValueError("count_cap must be a whole number of 1 or more")
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise AnomalyModelUnavailableError(f"Can't read model file {path}: {exc}") from exc
 
@@ -104,7 +125,7 @@ class LookupRuleModel:
             raise AnomalyModelUnavailableError(
                 f"Model {path} was trained on different event IDs than the parser assigns."
             )
-        return cls(name, event_ids, vectors)
+        return cls(name, event_ids, vectors, counted, cap)
 
 
 @lru_cache(maxsize=1)
