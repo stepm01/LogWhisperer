@@ -50,10 +50,10 @@ or presentation screenshots.
    that its log-table filter stays in the URL. Choose the block in rehearsal;
    no hard-coded anomaly count or unverified block is assumed here.
 3. **Timeline:** show total, WARN and ERROR and inspect a bucket's UTC values.
-   Diamonds count flagged blocks by their first timestamp. Text/level/block
+   Timeline markers count flagged blocks by their first timestamp. Text/level/block
    filters affect line counts; the flagged count is file-wide within the time
    range. A zero-line bucket may therefore still have a marker.
-4. **Range selection, only after #166 merges:** drag over an interesting range,
+4. **Range selection:** drag over an interesting range,
    show From/To and the table/count update, then Clear range. The keyboard path
    is documented in the chart. Confirm BGL subsecond boundary behavior before
    using this step on BGL; see the checklist's open checks.
@@ -82,10 +82,9 @@ evidence; the table above does not prescribe the model's sentence wording.
   have merged and passed rehearsal. Use label-free bgl_demo.log from #139 and
   record its actual coverage/results. BGL_2k is a parser benchmark, not the final
   contiguous demo or detector-quality proof. Never upload its labels as features.
-- **Model toggle:** add after #152/#153 integrate. Ask the same verified question
-  with each model and show actual backend-reported provenance. Use the agreed
-  query/answer-stage wording and the final #154 comparison; no made-up local
-  model speed, accuracy or cost is presented.
+- **Timeline options:** after #186 merges, switch between line and bar views
+  and choose a different bucket size. Confirm the chart and selected range
+  remain usable after integrating the BGL screens.
 - **Root-cause explanation:** add after the Explain this block UI and its checked
   summary flow merge. Use a rehearsed block and verify every cited line. The
   summary endpoint alone does not establish that the frontend workflow shipped.

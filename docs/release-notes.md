@@ -1,16 +1,16 @@
 # v1.0 release notes (draft)
 
-Prepared November 21, 2026 for #155 against preparation baseline
-f1e66d8. The release is planned for November 29, 2026. **No release tag or
-Product Owner acceptance is recorded by this document.** Update it from the
-final main commit and accepted results before publishing.
+Updated November 26, 2026 for #155. The independent fresh-clone check and
+Product Owner acceptance are pending. The release is planned for Sunday,
+November 29, 2026.
 
 ## Candidate features
 
 The current merged baseline supports HDFS uploads, raw/parsed log browsing,
 text/level/time/block filters, stored block anomaly scores, cited question
-answers, a log-activity timeline and cached checked block-summary endpoints.
-It also detects/parses BGL fields and returns histogram flagged-block counts.
+answers, timeline range selection and cached, cited block-summary endpoints.
+It also parses BGL fields, matches BGL events and counts flagged blocks by
+time bucket.
 These describe implemented pieces; final story acceptance and end-to-end
 rehearsal are recorded separately in the release checklist.
 
@@ -18,16 +18,14 @@ The following remain pending in this preparation snapshot:
 
 | Feature | Handoff before claiming it shipped |
 |---|---|
-| Drag-to-filter | #166 review/merge and final-main integration |
-| BGL event matching | #175 review/merge and #139 demo-coverage measurement |
-| BGL anomaly detection/UI | #139 and #144–#146, with measured detector results |
-| Accuracy page and 65-question result | #171/#173 review and accepted report |
-| Explain this block UI | #109 and its cited-summary integration |
-| Our-model selection/comparison | #151–#153 and final #154 runs |
+| BGL anomaly scoring and screens | #145 and #180, followed by a real BGL rehearsal |
+| Accuracy page and 65-question result | #171 and #173, followed by a Docker rehearsal |
+| Explain this block UI | #109 if completed and accepted before release |
+| Story 9 timeline options | #186 adds bucket size and bar view, subject to final integration |
 
-Story 10 is first to cut if capacity changes; Story 9 needs an explicit scope
-decision. Release notes must reflect the Product Owner's final accepted scope,
-not the presence of a proposed issue or a draft PR.
+Story 9 is planned as a partial release. Group-by and saved settings are in
+the backlog. Story 10 produced a trained model (#182). Serving that model and
+selecting it in the app are backlog items.
 
 ## Measured results available on merged main
 
@@ -38,6 +36,11 @@ Source: [docs/results.md](results.md) at preparation baseline f1e66d8.
 | Lookup-rule detector, hdfs_v1 test | Precision 0.995, recall 0.985, F1 0.990 | Held-out split; not a guarantee for arbitrary partial uploads |
 | Lookup-rule detector, hdfs_v2 test | Precision 0.956, recall 1.000, F1 0.978 | Chronological test split |
 | API question answering after US-4-T-8 | 30/30, average 3.8 s, recorded $0.080 per 100 questions | questions_v1, claude-haiku-5-5, November 19 run |
+
+Pending release results include 61/65 (93.8%) on questions_v2 (#173) and
+test precision 0.829, recall 0.574 and F1 0.678 for the BGL lookup-rule v2
+detector on bgl_v1 (#185). The BGL score comes from the held-out split.
+Verify runtime scoring separately in #145 and the release rehearsal.
 
 The app's default anomaly artifact is lookup-rule-hdfs-v1; the configured
 MODEL_PATH determines the loaded artifact. A trained DeepLog model exists, but
@@ -88,5 +91,5 @@ in [release-checklist.md](release-checklist.md).
 - Product Owner acceptance and sprint-review record: pending.
 - Independent fresh-clone checker/date/result: pending.
 - Final delivered and cut stories: pending PO confirmation.
-- Final question/detector/model-comparison reports: pending.
+- Final question and detector reports: pending.
 - Published GitHub release URL: not published.

@@ -16,7 +16,7 @@ Product Owner must accept the release before a v1.0 tag is published.
 | Required README corrections | pending |
 | Sample hashes and configured model names | pending |
 | Upload/browse/filter/anomaly/timeline/question results | not run |
-| BGL / our-model checks, if accepted scope includes them | not run |
+| BGL and timeline-option checks, if accepted scope includes them | not run |
 | Evidence, failures and linked fixes | pending |
 
 ## Preparation and verification
@@ -38,8 +38,9 @@ Product Owner must accept the release before a v1.0 tag is published.
   parser/matcher/detector/UI handoffs. Record matching coverage and detector
   quality separately. Do not use BGL_2k as the final detector-quality result.
 - [ ] Check the BGL subsecond range boundary described below.
-- [ ] If Story 10 is included, settle #152's stage/provenance contract, run both
-  models on the same question set and record the final comparison.
+- [ ] If #186 is included, exercise the bucket-size and line/bar controls
+  with the BGL screens. Record Story 9 as partial and app integration of the
+  trained model as backlog.
 - [ ] Replace README placeholders and reconcile its scope/results/setup with
   accepted merged evidence; use the 65-question target from #137 where relevant.
 - [ ] Rehearse [demo.md](demo.md), then fill its rehearsal record.
@@ -73,6 +74,7 @@ records the gap and does not change time-filter contracts or runtime code.
 - [ ] The final-main runtime flow, tests and required reports pass.
 - [ ] The demo, README and release notes are merged through reviewed PRs.
 - [ ] Record PO acceptance, the accepted commit and the actual release date.
-- [ ] Only then create v1.0 on the accepted main commit and publish the GitHub
-  release using the final notes. Do not tag a feature branch or a guessed commit.
+- [ ] On Sunday, November 29, create release/v1.0 from the accepted main
+  commit. Tag that same commit v1.0 and publish the GitHub release with the
+  final notes.
 - [ ] Record the release URL and completed course-task submissions separately.
