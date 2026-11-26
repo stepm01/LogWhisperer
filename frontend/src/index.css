@@ -1014,6 +1014,19 @@ select:hover:not(:disabled) {
 .timeline-error { stroke: var(--error); }
 .timeline-flag { color: var(--flag); fill: var(--flag); }
 
+/* Chart settings and bars (US-9-T-2) */
+.timeline-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-left: auto;
+}
+
+.timeline-bars { stroke: none; }
+.timeline-bars.timeline-total { fill: var(--text); opacity: 0.35; }
+.timeline-bars.timeline-warn { fill: var(--warn); }
+.timeline-bars.timeline-error { fill: var(--error); }
+
 .timeline-axis line { stroke: var(--border); }
 .timeline-axis text,
 .timeline-axis-label { fill: var(--muted); }
