@@ -137,6 +137,7 @@ export interface LogsResponse {
 }
 
 export type AskStatus = 'answered' | 'no_match' | 'unsupported'
+export type AskModel = 'api' | 'ours'
 
 /** POST /api/ask response. Evidence is capped at 20 stored log lines by the backend. */
 export interface AskResponse {
@@ -149,21 +150,22 @@ export interface AskResponse {
 }
 
 /**
- * True while POST /api/ask (#69) isn't merged: answers come from a typed local
- * fixture instead. Set `VITE_MOCK_ASK=true` in `.env` (see `.env.example`).
+ * Set `VITE_MOCK_ASK=true` in `.env` to answer with a typed local fixture.
  */
 export const MOCK_ASK = import.meta.env.VITE_MOCK_ASK === 'true'
 
 /** POST /api/ask: ask one plain-English question about an uploaded file. */
-export async function askQuestion(fileId: string, question: string, signal?: AbortSignal): Promise<AskResponse> {
+export async function askQuestion(
+  fileId: string, question: string, signal?: AbortSignal, model?: AskModel,
+): Promise<AskResponse> {
   if (MOCK_ASK) {
     const { mockAsk } = await import('./mocks/mockAsk')
-    return mockAsk(fileId, question, signal)
+    return mockAsk(fileId, question, signal, model)
   }
   return request<AskResponse>('/api/ask', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ file_id: fileId, question }),
+    body: JSON.stringify({ file_id: fileId, question, model }),
     signal,
   })
 }

@@ -1,5 +1,15 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { askQuestion, type AskResponse, type LogLine } from '../api'
+import { ApiError, askQuestion, type AskModel, type AskResponse, type LogLine } from '../api'
+
+const MODEL_STORAGE_KEY = 'logwhisperer.askModel'
+
+function readModel(): AskModel {
+  try {
+    return sessionStorage.getItem(MODEL_STORAGE_KEY) === 'ours' ? 'ours' : 'api'
+  } catch {
+    return 'api'
+  }
+}
 
 interface AskPanelProps {
   fileId: string
@@ -28,14 +38,34 @@ function EvidenceLine({ line, onReveal }: { line: LogLine; onReveal: () => void 
 function AskPanel({ fileId, onRevealLine }: AskPanelProps) {
   const headingId = useId()
   const inputId = useId()
+  const modelId = useId()
+  const modelSelectionEnabled =
+    import.meta.env.VITE_MOCK_ASK === 'true' || import.meta.env.VITE_ASK_MODEL_SELECTION === 'true'
+  const [model, setModel] = useState(readModel)
   const controllerRef = useRef<AbortController | null>(null)
   const [question, setQuestion] = useState('')
   const [response, setResponse] = useState<AskResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [offerApi, setOfferApi] = useState(false)
   const [blank, setBlank] = useState(false)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => () => controllerRef.current?.abort(), [])
+
+  function changeModel(next: AskModel) {
+    if (next === model) return
+    controllerRef.current?.abort()
+    controllerRef.current = null
+    setLoading(false)
+    setError(null)
+    setOfferApi(false)
+    setModel(next)
+    try {
+      sessionStorage.setItem(MODEL_STORAGE_KEY, next)
+    } catch {
+      // The selector still works for this panel when storage is unavailable.
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -50,15 +80,23 @@ function AskPanel({ fileId, onRevealLine }: AskPanelProps) {
     controllerRef.current = controller
     setBlank(false)
     setError(null)
+    setOfferApi(false)
     setResponse(null)
     setLoading(true)
 
     try {
-      const next = await askQuestion(fileId, trimmed, controller.signal)
+      const next = modelSelectionEnabled
+        ? await askQuestion(fileId, trimmed, controller.signal, model)
+        : await askQuestion(fileId, trimmed, controller.signal)
       if (!controller.signal.aborted) setResponse(next)
     } catch (caught: unknown) {
       if (controller.signal.aborted) return
-      setError(caught instanceof Error ? caught.message : 'Could not answer the question.')
+      if (modelSelectionEnabled && model === 'ours' && caught instanceof ApiError && caught.status === 502) {
+        setError('Could not complete the request with our model. Switch to the API model and try again.')
+        setOfferApi(true)
+      } else {
+        setError(caught instanceof Error ? caught.message : 'Could not answer the question.')
+      }
     } finally {
       if (controllerRef.current === controller) {
         controllerRef.current = null
@@ -75,6 +113,19 @@ function AskPanel({ fileId, onRevealLine }: AskPanelProps) {
       </div>
 
       <form className="ask-form" onSubmit={submit} aria-busy={loading} noValidate>
+        {modelSelectionEnabled && (
+          <>
+            <label htmlFor={modelId}>Query model</label>
+            <select
+              id={modelId}
+              value={model}
+              onChange={(event) => changeModel(event.target.value === 'ours' ? 'ours' : 'api')}
+            >
+              <option value="api">API model</option>
+              <option value="ours">Our fine-tuned model</option>
+            </select>
+          </>
+        )}
         <label htmlFor={inputId}>Question</label>
         <div className="ask-controls">
           <input
@@ -107,9 +158,17 @@ function AskPanel({ fileId, onRevealLine }: AskPanelProps) {
       )}
 
       {error && (
-        <p className="alert ask-alert" role="alert">
-          {error}
-        </p>
+        <div className="alert ask-alert">
+          <div role="alert">{error}</div>
+          {offerApi && (
+            <button type="button" className="link-button" onClick={() => {
+              changeModel('api')
+              document.getElementById(inputId)?.focus()
+            }}>
+              Switch to API model
+            </button>
+          )}
+        </div>
       )}
 
       {response && (
