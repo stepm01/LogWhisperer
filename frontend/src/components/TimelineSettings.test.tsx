@@ -128,3 +128,36 @@ describe('Timeline bars at the edges', () => {
     expect(Math.max(...rights)).toBeLessThanOrEqual(776 + 1e-9)
   })
 })
+
+describe('Flagged-blocks strip', () => {
+  const many: HistogramResponse = {
+    interval: '1m',
+    buckets: Array.from({ length: 150 }, (_, i) => ({
+      start: new Date(Date.UTC(2008, 10, 9, 20, i)).toISOString().slice(0, 19),
+      total: 10, levels: { INFO: 10 }, flagged: i % 3 === 0 ? (i % 30) + 1 : 0,
+    })),
+  }
+
+  it('US-9-T-2 draws one strip cell per flagged bucket, darker for more, with no numbers on the chart', () => {
+    const { container } = render(<TimelineChart data={data} />)
+    const cells = Array.from(container.querySelectorAll('rect.timeline-flag'))
+    expect(cells).toHaveLength(2)
+    const opacity = (label: string) => Number(screen.getByLabelText(label).getAttribute('opacity'))
+    expect(opacity('3 flagged blocks at 2008-11-09 20:30:00 UTC')).toBeCloseTo(1)
+    expect(opacity('1 flagged block at 2008-11-09 20:45:00 UTC')).toBeCloseTo(0.3 + 0.7 / 3)
+    expect(container.querySelectorAll('.timeline-flag text')).toHaveLength(0)
+    expect(screen.getByText('Flagged blocks (darker = more)')).toBeVisible()
+  })
+
+  it('US-9-T-2 keeps 150 buckets of strip cells inside the plot without overlapping', () => {
+    const { container } = render(<TimelineChart data={many} kind="bar" />)
+    const cells = Array.from(container.querySelectorAll('rect.timeline-flag'))
+      .map((cell) => [Number(cell.getAttribute('x')), Number(cell.getAttribute('x')) + Number(cell.getAttribute('width'))])
+      .sort((a, b) => a[0] - b[0])
+    expect(cells).toHaveLength(50)
+    expect(cells[0][0]).toBeGreaterThanOrEqual(52)
+    expect(cells[cells.length - 1][1]).toBeLessThanOrEqual(776 + 1e-9)
+    cells.slice(1).forEach(([left], i) => expect(left).toBeGreaterThanOrEqual(cells[i][1] - 1e-9))
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
+  })
+})

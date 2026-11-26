@@ -1013,6 +1013,13 @@ select:hover:not(:disabled) {
 .timeline-warn { stroke: var(--warn); }
 .timeline-error { stroke: var(--error); }
 .timeline-flag { color: var(--flag); fill: var(--flag); }
+.timeline-flag-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--flag);
+}
 
 /* Chart settings and bars (US-9-T-2) */
 .timeline-controls {
