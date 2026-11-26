@@ -76,8 +76,15 @@ class LookupRuleModel:
         return results
 
     @classmethod
-    def load(cls, path: Path) -> "LookupRuleModel":
-        """Read a model file written by ``training/export_lookup_model.py``."""
+    def load(
+        cls, path: Path, expected_event_ids: Sequence[str] | None = None
+    ) -> "LookupRuleModel":
+        """Read a model file written by ``training/export_lookup_model.py``.
+
+        The file's event IDs must equal ``expected_event_ids``: the HDFS
+        parser's IDs by default, or ``BglEventMatcher().event_ids`` for a BGL
+        model (``training/export_bgl_lookup_model.py``, US-8-T-3).
+        """
         try:
             data = json.loads(path.read_text())
             if data["type"] != LOOKUP_RULE_TYPE:
@@ -90,7 +97,9 @@ class LookupRuleModel:
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise AnomalyModelUnavailableError(f"Can't read model file {path}: {exc}") from exc
 
-        expected = EventMatcher().event_ids
+        expected = (
+            EventMatcher().event_ids if expected_event_ids is None else list(expected_event_ids)
+        )
         if event_ids != expected:
             raise AnomalyModelUnavailableError(
                 f"Model {path} was trained on different event IDs than the parser assigns."
