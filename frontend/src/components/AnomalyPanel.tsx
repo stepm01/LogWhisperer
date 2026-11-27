@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { ApiError, getAnomalies, MOCK_ANOMALIES, type AnomaliesResponse, type AnomalyBlock } from '../api'
 import { formatScore } from '../anomalies'
+import BlockExplanation from './BlockExplanation'
 import Pagination from './Pagination'
 
 const PAGE_SIZE = 10
@@ -10,6 +11,7 @@ interface AnomalyPanelProps {
   selectedBlock: string | null
   onSelect: (block: AnomalyBlock) => void
   onClearSelection: () => void
+  onRevealLine: (lineNo: number) => void
 }
 
 interface Result {
@@ -31,7 +33,7 @@ function errorMessage(error: unknown): string {
  * filters the log table to its lines. "Show only flagged" hides blocks below the
  * model's threshold.
  */
-function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection }: AnomalyPanelProps) {
+function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection, onRevealLine }: AnomalyPanelProps) {
   const headingId = useId()
   const [flaggedOnly, setFlaggedOnly] = useState(true)
   const [page, setPage] = useState(1)
@@ -51,7 +53,7 @@ function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection }: Ano
   }, [fileId, flaggedOnly, page, key])
 
   const loading = result?.key !== key
-  const data = result?.data ?? null
+  const data = result?.key.startsWith(`${fileId}#`) ? result.data : null
   const error = loading ? null : (result?.error ?? null)
   const pageCount = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
@@ -123,6 +125,7 @@ function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection }: Ano
                 <th scope="col" className="col-num">
                   Line range
                 </th>
+                <th scope="col">Explanation</th>
               </tr>
             </thead>
             <tbody>
@@ -147,6 +150,14 @@ function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection }: Ano
                     <td className="col-num">{block.line_count.toLocaleString()}</td>
                     <td className="col-num">
                       {block.first_line.toLocaleString()}–{block.last_line.toLocaleString()}
+                    </td>
+                    <td>
+                      <BlockExplanation
+                        key={fileId}
+                        fileId={fileId}
+                        blockId={block.block_id}
+                        onRevealLine={onRevealLine}
+                      />
                     </td>
                   </tr>
                 )

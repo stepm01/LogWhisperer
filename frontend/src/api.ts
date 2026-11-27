@@ -283,3 +283,15 @@ export async function getAnomalies(query: AnomaliesQuery, signal?: AbortSignal):
   if (query.page_size !== undefined) params.set('page_size', String(query.page_size))
   return request<AnomaliesResponse>(`/api/anomalies?${params}`, { signal })
 }
+
+export interface BlockSummary {
+  status: 'summarized' | 'insufficient_evidence'
+  sentences: { text: string; line_nos: number[] }[]
+  model: string
+  took_ms: number
+}
+
+export function getBlockSummary(fileId: string, blockId: string, signal?: AbortSignal): Promise<BlockSummary> {
+  const query = new URLSearchParams({ file_id: fileId })
+  return request<BlockSummary>(`/api/anomalies/${encodeURIComponent(blockId)}/summary?${query}`, { signal })
+}

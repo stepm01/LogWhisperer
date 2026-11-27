@@ -254,6 +254,7 @@ function LogsPage({ fileId }: { fileId: string }) {
           setFocusedLine(null)
           updateParams({ page: 1, block: null })
         }}
+        onRevealLine={revealEvidence}
       />
 
       <AskPanel fileId={fileId} onRevealLine={revealEvidence} />
