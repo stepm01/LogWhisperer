@@ -6,8 +6,8 @@ The summary of every training run worth keeping. Full details live in Weights & 
 
 | Task | Run | Split | Test score | Chosen because |
 |---|---|---|---|---|
-| Anomaly detection | — | — | — | — |
-| Question answering | — | — | — | — |
+| Anomaly detection | spike17-unseen-vector, spike17-unseen-vector-v2 | hdfs_v1, hdfs_v2 | F1 0.990 / 0.978 | Best test F1 on both splits; the DeepLog-style LSTM scores lower (0.897 / 0.840) |
+| Question answering | eval-questions_v2-claude-haiku-5-5-2026-11-20 | questions_v2 | 61/65 (93.8%) | The app's configured model (`LLM_MODEL`); 30/30 on questions_v1, above Story 4's target of 28 |
 
 ## Anomaly detection runs
 
@@ -38,6 +38,7 @@ Score: accuracy on the evaluation questions (see #6).
 | 2026-11-01 | spike16-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | Same 5 questions ([#16](../spikes/16-llm-query/FINDINGS.md)) | 5/5 | 2.2 s | $0.025 | — | — |
 | 2026-11-19 | eval-questions_v1-claude-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | First live run of the 30 questions, before US-4-T-8: 10 answers rejected for lacking a supporting line, 1 scorer miss | 19/30 (63%) | 4.5 s | $0.086 | — | — |
 | 2026-11-19 | eval-questions_v1-claude-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | US-4-T-8: answer step cites lines that show aggregation results; scorer citation fix | 30/30 (100%) | 3.8 s | $0.080 | — | — |
+| 2026-11-20 | eval-questions_v2-claude-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | Sprint 4 run on the 65-question set (after US-4-T-8) | 61/65 (94%) | 4.0 s | $0.089 | — | — |
 
 ## GPU spending
 

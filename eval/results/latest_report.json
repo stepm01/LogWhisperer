@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-11-21T02:39:21Z",
+  "questions": {
+    "model": "claude-haiku-5-5",
+    "set": "questions_v2",
+    "total": 65,
+    "correct": 61,
+    "by_answer_type": {
+      "count": {
+        "total": 26,
+        "correct": 24
+      },
+      "list": {
+        "total": 18,
+        "correct": 18
+      },
+      "time": {
+        "total": 12,
+        "correct": 11
+      },
+      "yes_no": {
+        "total": 9,
+        "correct": 8
+      }
+    }
+  },
+  "detector": {
+    "model": "lookup-rule",
+    "splits": {
+      "hdfs_v1": {
+        "precision": 0.995,
+        "recall": 0.985,
+        "f1": 0.99
+      },
+      "hdfs_v2": {
+        "precision": 0.956,
+        "recall": 1.0,
+        "f1": 0.978
+      }
+    }
+  }
+}
