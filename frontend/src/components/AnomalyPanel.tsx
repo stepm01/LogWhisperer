@@ -1,3 +1,4 @@
+import { unitKindOf, unitNoun } from '../levels'
 import { useEffect, useId, useState } from 'react'
 import { ApiError, getAnomalies, MOCK_ANOMALIES, type AnomaliesResponse, type AnomalyBlock } from '../api'
 import { formatScore } from '../anomalies'
@@ -56,11 +57,16 @@ function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection, onRev
   const data = result?.key.startsWith(`${fileId}#`) ? result.data : null
   const error = loading ? null : (result?.error ?? null)
   const pageCount = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
+  // What this file's scored units are: HDFS blocks or BGL nodes (#146).
+  const kind = unitKindOf((data?.items ?? []).map((item) => item.block_id))
+  const noun = unitNoun(kind)
+  const Noun = noun === 'node' ? 'Node' : 'Block'
+  const formatName = kind === 'bgl' ? 'BGL' : 'HDFS'
 
   return (
     <section className="anomalies" aria-labelledby={headingId}>
       <div className="anomalies-head">
-        <h2 id={headingId}>Unusual blocks</h2>
+        <h2 id={headingId}>Unusual {noun}s</h2>
         {data && (
           <span className="count">
             {data.total.toLocaleString()} {flaggedOnly ? 'flagged' : 'scored'}
@@ -85,13 +91,13 @@ function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection, onRev
       </div>
 
       <p className="anomalies-help">
-        Each HDFS block is scored{data?.model ? <> by <code>{data.model}</code></> : null}; higher scores are more
-        unusual. Choose a block to show only its lines.
+        Each {formatName} {noun} is scored{data?.model ? <> by <code>{data.model}</code></> : null}; higher scores are
+        more unusual. Choose a {noun} to show only its lines.
         {selectedBlock && (
           <>
             {' '}
             <button type="button" className="link-button" onClick={onClearSelection}>
-              Clear block filter
+              Clear {noun} filter
             </button>
           </>
         )}
@@ -107,7 +113,9 @@ function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection, onRev
       {!data && !error && <p className="placeholder">Loading anomaly scores…</p>}
 
       {data && data.total === 0 && !error && (
-        <p className="anomalies-empty">{flaggedOnly ? 'No blocks were flagged in this file.' : 'No blocks were scored.'}</p>
+        <p className="anomalies-empty">
+          {flaggedOnly ? `No ${noun}s were flagged in this file.` : `No ${noun}s were scored.`}
+        </p>
       )}
 
       {data && data.items.length > 0 && (
@@ -115,7 +123,7 @@ function AnomalyPanel({ fileId, selectedBlock, onSelect, onClearSelection, onRev
           <table className="anomaly-table">
             <thead>
               <tr>
-                <th scope="col">Block</th>
+                <th scope="col">{Noun}</th>
                 <th scope="col" className="col-num">
                   Score
                 </th>

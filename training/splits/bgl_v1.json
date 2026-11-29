@@ -1,0 +1,50 @@
+{
+  "name": "bgl_v1",
+  "dataset": "Loghub BGL (BGL.zip, MD5 4452953c470f2d95fcb32d5f6e733f7a)",
+  "unit": "every parsed line of one piece with the same node (Spike 5, #140)",
+  "piece_lines": 100000,
+  "total_pieces": 48,
+  "total_lines": 4747963,
+  "rule": "pieces in file order: earliest 60% train, next 20% validation, latest 20% test",
+  "parts": {
+    "train": {
+      "pieces": [
+        0,
+        28
+      ],
+      "lines": [
+        1,
+        2900000
+      ],
+      "units": 687925,
+      "anomalous_units": 58144,
+      "sha256": "65d058456746392e0056b97c088ef9b466b93fc82589c1cb1878dd563547a486"
+    },
+    "validation": {
+      "pieces": [
+        29,
+        38
+      ],
+      "lines": [
+        2900001,
+        3900000
+      ],
+      "units": 113636,
+      "anomalous_units": 12973,
+      "sha256": "4cf41490ceccc51fbe5ec0b234969c1744ba7b45fe5f77c12e13bed9bf50bda8"
+    },
+    "test": {
+      "pieces": [
+        39,
+        47
+      ],
+      "lines": [
+        3900001,
+        4747963
+      ],
+      "units": 168968,
+      "anomalous_units": 9328,
+      "sha256": "e04f85cf8fee677aadd1d35f1473c236df0aa798cc794d741a800cab52ce9362"
+    }
+  }
+}

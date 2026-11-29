@@ -50,6 +50,18 @@ services:
       # Anomaly model file (#62). Not in Git: create it with
       # `python training/export_lookup_model.py`. Uploads fail without it.
       MODEL_PATH: /models/baseline_lookup.json
+      # BGL anomaly model file (US-8-T-4), used for uploads detected as BGL. Not in
+      # Git: create it with `python training/export_bgl_lookup_model.py`.
+      BGL_MODEL_PATH: /models/bgl_lookup.json
+      # Accuracy report for the Accuracy page (US-6-T-6), written by
+      # `python -m eval.report`. A missing file means "No accuracy report yet."
+      ACCURACY_REPORT_PATH: /eval/results/latest_report.json
+      # Question box (#69, #115). Compose fills these from your .env (see
+      # .env.example), so no key is ever written here. An empty ANTHROPIC_API_KEY
+      # is fine for browsing, but asking a question then fails. An empty
+      # LLM_MODEL means the app's default model.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -57,6 +69,7 @@ services:
       # mount can't shadow them.
       - ./backend:/app
       - ./models:/models:ro
+      - ./eval/results:/eval/results:ro
     depends_on:
       opensearch:
         # Wait for the health check above, not merely for the container to

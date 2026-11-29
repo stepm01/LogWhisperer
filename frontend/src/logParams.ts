@@ -1,11 +1,14 @@
 /**
  * The log page's state as it lives in the URL:
  * `?page=3&size=100&q=exception&level=WARN&level=ERROR&start=2008-11-09T20:30&end=2008-11-09T21:00`,
- * plus `block=blk_...` for one block or `flagged=1` for every flagged block.
+ * plus `block=blk_...` or `block=bgl_node_...` for one scored unit, or
+ * `flagged=1` for every flagged one.
  */
 
 import type { LogsQuery } from './api'
+import { ALL_LEVELS, BGL_NODE_ID, HDFS_BLOCK_ID } from './levels'
 
+/** The levels offered when the file's own levels aren't known yet (#146). */
 export const LEVELS = ['INFO', 'WARN', 'ERROR']
 export const PAGE_SIZES = [50, 100, 200]
 export const DEFAULT_PAGE_SIZE = 50
@@ -31,14 +34,15 @@ export interface LogParams {
 }
 
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
-const BLOCK_ID = /^blk_-?\d+$/
+/** A scored unit: an HDFS block or a BGL node (AGENTS.md). */
+const UNIT_ID = (value: string): boolean => HDFS_BLOCK_ID.test(value) || BGL_NODE_ID.test(value)
 
 export function readParams(search: string): LogParams {
   const params = new URLSearchParams(search)
   const page = Number(params.get('page'))
   const size = Number(params.get('size'))
   const blockValue = params.get('block') ?? ''
-  const block = BLOCK_ID.test(blockValue) ? blockValue : null
+  const block = UNIT_ID(blockValue) ? blockValue : null
   const time = (key: string) => {
     const value = params.get(key) ?? ''
     return LOCAL_DATE_TIME.test(value) ? value : ''
@@ -48,7 +52,7 @@ export function readParams(search: string): LogParams {
     pageSize: PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE,
     filters: {
       q: params.get('q') ?? '',
-      levels: LEVELS.filter((level) => params.getAll('level').includes(level)),
+      levels: ALL_LEVELS.filter((level) => params.getAll('level').includes(level)),
       start: time('start'),
       end: time('end'),
     },

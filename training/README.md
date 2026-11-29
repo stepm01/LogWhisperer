@@ -76,6 +76,19 @@ training/.venv/bin/python training/train.py --config training/configs/deeplog_hd
 - **No keys yet?** It still runs: W&B logs offline (sync later with `wandb sync`), and the upload is skipped.
 - Code: `train.py` (the run), `hdfs.py` (data and splits), `deeplog.py` (the model). Tests: `training/.venv/bin/pytest training/tests`.
 
+## The BGL detector (#144)
+
+```bash
+# data: BGL.zip in data/raw/BGL/ and unzipped (scripts/README.md)
+python training/bgl.py                              # once: parse, cache units (about 2 minutes); bgl_v1.json is committed
+python training/export_bgl_lookup_model.py          # lookup rule, validation scores, models/bgl_lookup.json
+python training/export_bgl_lookup_model.py --test   # adds the test scores: run once, for the recorded numbers
+```
+
+- **Units:** every node within a 100,000-line piece of `BGL.log`, built with the app's own BGL parser and B1–B120 event IDs (#142), so each unit's events are exactly what the backend scores for that node in an upload. A unit is anomalous when any of its lines has a label other than `-`.
+- **Model:** the same lookup rule the backend runs for HDFS: flag a unit whose event-count vector no normal training unit had. The file (`lookup-rule-bgl-v1`) loads with `LookupRuleModel.load(path, BglEventMatcher().event_ids)`. It goes to Hugging Face under `lookup-rule-bgl-v1/`, never Git.
+- **Result:** see `docs/results.md`. On BGL the rule catches almost every anomaly but raises many false alarms, because new kinds of normal messages appear after the training period.
+
 ## Training pairs for our question model (#150)
 
 Story 10 fine-tunes a small open model to write the OpenSearch queries that the API model writes today (#151). No public set of question → query pairs exists for these logs, so `training/pairs.py` builds and checks them:
