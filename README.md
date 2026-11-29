@@ -160,6 +160,17 @@ python training/export_lookup_model.py   # writes models/baseline_lookup.json (a
 
 Docker Compose mounts `./models` into the backend, so no restart is needed: the next upload loads the file. Without Docker, a relative `MODEL_PATH` is read from the repository root, so the default works from any directory; set an absolute path to use another file.
 
+### Ask questions (needs a Claude API key)
+
+The question box calls the Claude API, so it needs your own key. Docker Compose reads it from `.env`, which Git ignores:
+
+```bash
+cp .env.example .env     # then set ANTHROPIC_API_KEY=... in .env
+docker compose up        # or `docker compose up -d --force-recreate backend` if it is already running
+```
+
+`LLM_MODEL` is optional; leave it empty for the default (`claude-haiku-5-5`). Without a key, everything except asking a question works. Never commit `.env` or paste a key into code or chat.
+
 ### Running without Docker
 
 The services still run directly if you prefer:
