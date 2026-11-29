@@ -315,3 +315,15 @@ export interface AccuracyReport {
 export function getAccuracy(signal?: AbortSignal): Promise<AccuracyReport> {
   return request<AccuracyReport>('/api/accuracy', { signal })
 }
+
+export interface BlockSummary {
+  status: 'summarized' | 'insufficient_evidence'
+  sentences: { text: string; line_nos: number[] }[]
+  model: string
+  took_ms: number
+}
+
+export function getBlockSummary(fileId: string, blockId: string, signal?: AbortSignal): Promise<BlockSummary> {
+  const query = new URLSearchParams({ file_id: fileId })
+  return request<BlockSummary>(`/api/anomalies/${encodeURIComponent(blockId)}/summary?${query}`, { signal })
+}

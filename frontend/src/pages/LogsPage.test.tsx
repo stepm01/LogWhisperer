@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchFlaggedBlocks } from '../anomalies'
 import { askQuestion, getAnomalies, getHistogram, getLogs, type LogLine } from '../api'
 import { SAMPLE_HISTOGRAM } from '../mocks/mockHistogram'
@@ -103,5 +103,76 @@ describe('Log page timeline integration', () => {
     expect(new URLSearchParams(window.location.search).has('block')).toBe(false)
     expect(screen.getByRole('row', { name: /51.*Packet warning/ })).toHaveClass('row-focused')
     await waitFor(() => expect(getHistogram).toHaveBeenLastCalledWith({ file_id: 'file' }, expect.any(AbortSignal)))
+  })
+})
+
+
+describe('Block explanations', () => {
+  const summary = {
+    status: 'summarized',
+    sentences: [{ text: 'The packet was dropped.', line_nos: [51] }],
+    model: 'fake-model',
+    took_ms: 1,
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('US-7-T-3 AC1 loads and displays a cited summary for the requested row', async () => {
+    vi.mocked(getAnomalies).mockResolvedValue({
+      total: 2, page: 1, page_size: 10, model: 'fake-model',
+      items: [block, { ...block, block_id: 'bgl_node_R02:J12' }],
+    })
+    let respond!: (response: Response) => void
+    const fetchSummary = vi.fn(() => new Promise<Response>((resolve) => { respond = resolve }))
+    vi.stubGlobal('fetch', fetchSummary)
+    render(<LogsPage fileId="file" />)
+    const explain = await screen.findByRole('button', { name: 'Explain bgl_node_R02:J12' })
+    expect(fetchSummary).not.toHaveBeenCalled()
+    const row = within(explain.closest('tr')!)
+    fireEvent.click(explain)
+    expect(explain).toBeDisabled()
+    expect(row.getByRole('status')).toHaveTextContent('Loading explanation')
+    expect(fetchSummary).toHaveBeenCalledWith(
+      expect.stringContaining('/api/anomalies/bgl_node_R02%3AJ12/summary?file_id=file'),
+      { signal: expect.any(AbortSignal) },
+    )
+    await act(async () => respond(Response.json(summary)))
+    expect(row.getByText('The packet was dropped.')).toBeVisible()
+    expect(row.getByRole('button', { name: 'Line 51' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Explain blk_1' })).toBeEnabled()
+  })
+
+  it('US-7-T-3 AC2 displays the insufficient-evidence message', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      Response.json({ ...summary, status: 'insufficient_evidence', sentences: [] }),
+    ))
+    render(<LogsPage fileId="file" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Explain blk_1' }))
+    expect(await screen.findByText('Not enough evidence to explain this block')).toBeVisible()
+  })
+
+  it('US-7-T-3 AC3 reports model unavailability and allows retrying', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({}, { status: 502 }))
+      .mockResolvedValueOnce(Response.json(summary)))
+    render(<LogsPage fileId="file" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Explain blk_1' }))
+    expect(await screen.findByText('The language model is unavailable.')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Explain blk_1' }))
+    expect(await screen.findByRole('button', { name: 'Line 51' })).toBeVisible()
+  })
+
+  it('US-7-T-3 AC4 jumps to a cited line even when filters would hide it', async () => {
+    window.history.replaceState(null, '', '/logs/file?q=packet&block=blk_1')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(summary)))
+    render(<LogsPage fileId="file" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Explain blk_1' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Line 51' }))
+    expect(await screen.findByRole('row', { name: /51.*Packet warning/ })).toHaveClass('row-focused')
+    expect(getLogs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2, q: undefined, block_id: undefined }),
+      expect.any(AbortSignal),
+    )
+    expect(window.location.search).toBe('?page=2')
   })
 })
