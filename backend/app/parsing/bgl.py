@@ -5,7 +5,10 @@ from datetime import datetime
 
 from app.block_ids import BGL_NODE_SOURCE, bgl_unit_id
 from app.models import ParsedLine
+from app.parsing.bgl_events import BglEventMatcher
 from app.parsing.common import unparsed_line
+
+_EVENT_MATCHER = BglEventMatcher()
 
 BGL_LINE_PATTERN = re.compile(
     r"^(?:(?P<label>\S+)\s+)?"
@@ -37,15 +40,16 @@ def parse_line(line: str, line_no: int) -> ParsedLine:
         return unparsed_line(content, line_no)
 
     node = match["node"]
+    message = match["message"] or ""
     return ParsedLine(
         line_no=line_no,
         timestamp=timestamp,
         pid=None,
         level=match["level"],
         component=match["component"],
-        message=match["message"] or "",
+        message=message,
         raw=content,
         parsed=True,
         block_ids=[bgl_unit_id(node)],
-        event_id=None,
+        event_id=_EVENT_MATCHER.match(message),
     )

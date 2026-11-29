@@ -50,6 +50,9 @@ services:
       # Anomaly model file (#62). Not in Git: create it with
       # `python training/export_lookup_model.py`. Uploads fail without it.
       MODEL_PATH: /models/baseline_lookup.json
+      # Accuracy report for the Accuracy page (US-6-T-6), written by
+      # `python -m eval.report`. A missing file means "No accuracy report yet."
+      ACCURACY_REPORT_PATH: /eval/results/latest_report.json
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -57,6 +60,7 @@ services:
       # mount can't shadow them.
       - ./backend:/app
       - ./models:/models:ro
+      - ./eval/results:/eval/results:ro
     depends_on:
       opensearch:
         # Wait for the health check above, not merely for the container to

@@ -283,3 +283,35 @@ export async function getAnomalies(query: AnomaliesQuery, signal?: AbortSignal):
   if (query.page_size !== undefined) params.set('page_size', String(query.page_size))
   return request<AnomaliesResponse>(`/api/anomalies?${params}`, { signal })
 }
+
+/** Correct answers out of all questions, overall or for one answer type. */
+export interface AccuracyScore {
+  total: number
+  correct: number
+}
+
+/** Precision, recall and F1 of the anomaly detector on one test split. */
+export interface DetectorScore {
+  precision: number
+  recall: number
+  f1: number
+}
+
+/** `eval/results/latest_report.json`, written by `python -m eval.report` (AGENTS.md). */
+export interface AccuracyReport {
+  generated_at: string
+  questions: AccuracyScore & {
+    model: string
+    set: string
+    by_answer_type: Record<string, AccuracyScore>
+  }
+  detector: {
+    model: string
+    splits: Record<string, DetectorScore>
+  }
+}
+
+/** GET /api/accuracy: the latest accuracy report; a 404 ApiError before one exists. */
+export function getAccuracy(signal?: AbortSignal): Promise<AccuracyReport> {
+  return request<AccuracyReport>('/api/accuracy', { signal })
+}

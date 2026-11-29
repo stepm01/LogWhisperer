@@ -80,7 +80,7 @@ registration and `docs/results.md` before implementation.
 - **Frontend:** Node 20+, Vite, React, TypeScript (strict), ESLint, the browser `fetch` API.
 - **Search:** OpenSearch 2.x, single node, security plugin disabled for local development only.
 - **Local ports:** backend `8000`, frontend `5173`, OpenSearch `9200`.
-- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`) and `MODEL_PATH` (the anomaly model file, default `models/baseline_lookup.json`; create it with `python training/export_lookup_model.py`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
+- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`) and `MODEL_PATH` (the anomaly model file, default `models/baseline_lookup.json`; create it with `python training/export_lookup_model.py`) and `ACCURACY_REPORT_PATH` (the accuracy report, default `eval/results/latest_report.json`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
 - **Data:** the sample everyone tests on is `data/samples/hdfs_100k.log`, created by `scripts/download_hdfs.py` (#23).
 
 ## Contracts (do not change without team agreement)
@@ -131,18 +131,23 @@ class ParsedLine(BaseModel):
     raw: str                        # the original line, always kept
     parsed: bool                    # False -> only line_no and raw are meaningful
     block_ids: list[str] = []
-    event_id: str | None = None     # Loghub E1–E29; None if unparsed or unmatched
+    event_id: str | None = None     # HDFS E1–E29 / BGL B1–B120; None if unparsed or unmatched
 
 class LogLine(ParsedLine):
     file_id: str
 ```
 
 For HDFS, `event_id` is assigned by matching the parsed message against the 29
-canonical Loghub HDFS_v1 templates. BGL event matching is added by #142; until
-then a parsed BGL line has `event_id: None`. An unmatched message can still have
-`parsed: true`; its other fields remain valid. Existing documents without
-`event_id` are read as `None`. Raw text, unit IDs and line numbering are
-preserved.
+canonical Loghub HDFS_v1 templates (E1–E29). For BGL (#142), the parser matches
+the message against Loghub's 120 canonical BGL templates and maps source
+`E<n>` to `B<n>` (B1–B120), so IDs never collide with HDFS. Canonical `<*>`
+wildcards cover variable numeric, hex, node, IP and path values while fixed
+literal text remains significant. Both parsers reuse compiled matchers and
+match only the parsed message, independent of any Loghub label. An unmatched
+message can still have `parsed: true` with `event_id: None`; its other fields
+remain valid. Existing documents without `event_id` are read as `None`. Raw
+text, unit IDs and line numbering are preserved. Re-upload old BGL files to
+assign their event IDs; there is no backfill or index mapping change.
 
 ### OpenSearch index `logs`
 
@@ -239,6 +244,11 @@ document. A missing index or document is a cache miss, not an error.
 - `backend/app/parsing`: `EventMatcher().match(message: str) -> str | None`;
   `EventMatcher().event_ids` lists the canonical IDs in the spike's lexicographic
   column order for event-count vectors. The parser reuses one compiled matcher.
+- `backend/app/parsing`: `BglEventMatcher().match(message: str) -> str | None`
+  matches canonical BGL messages to B1–B120. `BglEventMatcher().event_ids`
+  supplies the complete BGL event-vector column order, lexicographically sorted
+  (`B1`, `B10`, `B100`, ...), for #144/#145. The BGL parser reuses one compiled
+  matcher; model consumers must use this BGL namespace/order rather than HDFS's.
 - `backend/app/search`: `index_lines(file_id: str, lines: list[ParsedLine]) -> int` (returns the number indexed; creates the index with the mapping if missing)
 - `backend/app/anomaly`:
   - `AnomalyModel`: `name: str` and `score(sequences: Sequence[Sequence[str]]) -> list[BlockScore]`. It takes the ordered event IDs of many blocks at once and returns one `BlockScore(score, flagged)` per block, so the LSTM (#61) can replace the baseline without changing the API.
@@ -393,6 +403,13 @@ stored anomaly verdict.
 - `502 {"detail": "The language model is unavailable."}` for a model outage.
 - `500 {"detail": "Internal Server Error"}` for search, invalid-cache or cache
   write failures; an uncached result is never returned as though it were saved.
+
+**`GET /api/accuracy`** (US-6-T-6): the latest accuracy report for the Accuracy page
+
+- `200` with the JSON of the file at `ACCURACY_REPORT_PATH` (default `eval/results/latest_report.json`), unchanged; its format is in "Accuracy report" below.
+- `404 {"detail": "No accuracy report yet."}` when the file doesn't exist.
+- `500 {"detail": "The accuracy report can't be read."}` when it isn't valid JSON or doesn't match the format below: every field the page reads must be present with its type (strings for `generated_at` and the model and set names, whole numbers of 0 or more for `total` and `correct` in `questions` and each `by_answer_type` entry, numbers for each split's `precision`, `recall` and `f1`). Extra fields are allowed and returned.
+- Read-only: the endpoint never writes or regenerates the report. The path comes from the `get_accuracy_report` dependency so tests can use a temporary file.
 
 **`POST /api/ask`** (#69): JSON body `{"file_id": "3f2a9c...", "question": "How many ERROR lines are there?"}`
 

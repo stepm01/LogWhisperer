@@ -1,6 +1,6 @@
 /**
  * A tiny path router: enough for a couple of pages without adding a dependency.
- * Routes: `/` (upload) and `/logs/<file_id>` (log table).
+ * Routes: `/` (upload), `/logs/<file_id>` (log table) and `/accuracy` (accuracy report).
  */
 
 import { useSyncExternalStore } from 'react'
@@ -45,4 +45,13 @@ export function logsPath(fileId: string): string {
 export function matchLogsPath(path: string): string | null {
   const match = /^\/logs\/([^/]+)\/?$/.exec(path)
   return match ? decodeURIComponent(match[1]) : null
+}
+
+export function accuracyPath(): string {
+  return '/accuracy'
+}
+
+/** True for the `/accuracy` page (a trailing slash is allowed). */
+export function matchAccuracyPath(path: string): boolean {
+  return /^\/accuracy\/?$/.test(path)
 }
