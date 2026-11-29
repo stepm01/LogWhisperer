@@ -7,14 +7,18 @@ const SEARCH_DELAY_MS = 300
 interface FilterBarProps {
   filters: Filters
   onChange: (filters: Filters) => void
+  /** The levels this file has (#146). Defaults to the HDFS levels. */
+  levels?: string[]
 }
 
 /**
- * Search box, level checkboxes and a UTC time range. Edits apply on their own:
+ * Search box, level checkboxes for the levels this file has, and a UTC time
+ * range. Edits apply on their own:
  * typing after a short pause, everything else right away. An impossible time
  * range is flagged and not applied.
  */
-function FilterBar({ filters, onChange }: FilterBarProps) {
+function FilterBar({ filters, onChange, levels: offered }: FilterBarProps) {
+  const levels = offered?.length ? offered : LEVELS
   const id = useId()
   const [draft, setDraft] = useState(filters)
 
@@ -35,10 +39,12 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
   }, [draft, filters, onChange, problem])
 
   function toggleLevel(level: string) {
-    const levels = draft.levels.includes(level)
+    // Keep the offered order, and never drop a level the file didn't report.
+    const order = [...levels, ...draft.levels.filter((l) => !levels.includes(l))]
+    const next = draft.levels.includes(level)
       ? draft.levels.filter((l) => l !== level)
-      : LEVELS.filter((l) => l === level || draft.levels.includes(l))
-    setDraft({ ...draft, levels })
+      : order.filter((l) => l === level || draft.levels.includes(l))
+    setDraft({ ...draft, levels: next })
   }
 
   return (
@@ -65,7 +71,7 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
       <fieldset className="field">
         <legend>Level</legend>
         <div className="checks">
-          {LEVELS.map((level) => (
+          {levels.map((level) => (
             <label key={level} className="check">
               <input type="checkbox" checked={draft.levels.includes(level)} onChange={() => toggleLevel(level)} />
               {level}

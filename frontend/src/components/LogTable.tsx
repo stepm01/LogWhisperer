@@ -1,3 +1,4 @@
+import { severityOf } from '../levels'
 import { useEffect, useRef, type Ref } from 'react'
 import type { LogLine } from '../api'
 import { flaggedScore, formatScore } from '../anomalies'
@@ -8,9 +9,8 @@ function formatTimestamp(timestamp: string | null): string {
 }
 
 function levelClass(level: string | null): string {
-  if (level === 'ERROR' || level === 'FATAL') return 'level level-error'
-  if (level === 'WARN') return 'level level-warn'
-  return 'level'
+  const severity = severityOf(level)
+  return severity === 'info' ? 'level' : `level level-${severity}`
 }
 
 const NO_FLAGS = new Map<string, number>()
