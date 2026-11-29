@@ -56,6 +56,12 @@ services:
       # Accuracy report for the Accuracy page (US-6-T-6), written by
       # `python -m eval.report`. A missing file means "No accuracy report yet."
       ACCURACY_REPORT_PATH: /eval/results/latest_report.json
+      # Question box (#69, #115). Compose fills these from your .env (see
+      # .env.example), so no key is ever written here. An empty ANTHROPIC_API_KEY
+      # is fine for browsing, but asking a question then fails. An empty
+      # LLM_MODEL means the app's default model.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
