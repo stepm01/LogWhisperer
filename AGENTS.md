@@ -80,7 +80,7 @@ registration and `docs/results.md` before implementation.
 - **Frontend:** Node 20+, Vite, React, TypeScript (strict), ESLint, the browser `fetch` API.
 - **Search:** OpenSearch 2.x, single node, security plugin disabled for local development only.
 - **Local ports:** backend `8000`, frontend `5173`, OpenSearch `9200`.
-- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`) and `MODEL_PATH` (the anomaly model file, default `models/baseline_lookup.json`; create it with `python training/export_lookup_model.py`) and `ACCURACY_REPORT_PATH` (the accuracy report, default `eval/results/latest_report.json`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
+- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`) and `MODEL_PATH` (the HDFS anomaly model file, default `models/baseline_lookup.json`; create it with `python training/export_lookup_model.py`) and `BGL_MODEL_PATH` (the BGL anomaly model file, default `models/bgl_lookup.json`; create it with `python training/export_bgl_lookup_model.py`) and `ACCURACY_REPORT_PATH` (the accuracy report, default `eval/results/latest_report.json`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
 - **Data:** the sample everyone tests on is `data/samples/hdfs_100k.log`, created by `scripts/download_hdfs.py` (#23).
 
 ## Contracts (do not change without team agreement)
@@ -252,7 +252,7 @@ document. A missing index or document is a cache miss, not an error.
 - `backend/app/search`: `index_lines(file_id: str, lines: list[ParsedLine]) -> int` (returns the number indexed; creates the index with the mapping if missing)
 - `backend/app/anomaly`:
   - `AnomalyModel`: `name: str` and `score(sequences: Sequence[Sequence[str]]) -> list[BlockScore]`. It takes the ordered event IDs of many blocks at once and returns one `BlockScore(score, flagged)` per block, so the LSTM (#61) can replace the baseline without changing the API.
-  - `get_anomaly_model() -> AnomalyModel` loads the file at `MODEL_PATH` on first use (not at startup) and raises `AnomalyModelUnavailableError` if it is missing or doesn't match the parser's event IDs.
+  - `get_anomaly_model(log_format: str = "hdfs") -> AnomalyModel` loads the model for a file format on first use (not at startup): the file at `BGL_MODEL_PATH` for `"bgl"` (expecting `BglEventMatcher().event_ids`), otherwise the file at `MODEL_PATH` (expecting the HDFS IDs). It raises `AnomalyModelUnavailableError` if the file is missing or doesn't match that parser's event IDs. A relative path is read from the repo root. The upload picks the model from the detected `format`, and the block scorer it uses is called as `scorer(log_format, lines)`.
   - `score_blocks(lines: list[ParsedLine], model: AnomalyModel) -> list[BlockResult]` groups lines by `block_ids` and scores each block in one batch.
   - `index_anomalies(file_id: str, blocks: list[BlockResult]) -> int` (returns the number indexed; creates the index with the mapping if missing, or adds the two time fields to an index made without them). `BlockResult` also carries `first_timestamp` and `last_timestamp` (`datetime | None`).
 - `backend/app/search/anomalies`: `build_anomalies_query(file_id: str, flagged_only: bool = True) -> dict` is pure; `read_anomalies(file_id: str, page: int, page_size: int, flagged_only: bool = True) -> tuple[int, str, list[dict]]` returns the exact matching count, model name and stored block items from the `anomalies` index defined in #62. Retrieval owns and closes its client and never loads a scoring model.
@@ -291,7 +291,7 @@ All errors use FastAPI's default shape: `{"detail": "Human-readable message."}`.
 - `400 {"detail": "File is empty."}`
 - `400 {"detail": "Only .log and .txt files are supported."}`
 - `413 {"detail": "File is larger than 200 MB."}`
-- `500 {"detail": "The anomaly model is not available."}` when the model file at `MODEL_PATH` is missing or unusable. Blocks are scored before anything is indexed, so nothing is written. If storing the results fails after the lines were indexed, the upload returns `500 {"detail": "Internal Server Error"}` and the lines stay indexed.
+- `500 {"detail": "The anomaly model is not available."}` when the model file for the detected format (`MODEL_PATH` for HDFS, `BGL_MODEL_PATH` for BGL) is missing or unusable. Blocks are scored before anything is indexed, so nothing is written. If storing the results fails after the lines were indexed, the upload returns `500 {"detail": "Internal Server Error"}` and the lines stay indexed.
 
 `file_id` is a new UUID4 hex string per upload. `blocks_total` is the number of distinct blocks in the file and `blocks_flagged` how many the model flagged (see the `anomalies` index).
 `format` is `"hdfs"`, `"bgl"` or `"unknown"`. Detection happens once per file

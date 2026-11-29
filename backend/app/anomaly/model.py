@@ -13,9 +13,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
-from app.parsing import EventMatcher
+from app.parsing import BglEventMatcher, EventMatcher
 
 DEFAULT_MODEL_PATH = "models/baseline_lookup.json"
+DEFAULT_BGL_MODEL_PATH = "models/bgl_lookup.json"
 # backend/app/anomaly/model.py -> the repository root, where the exporter writes models/.
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LOOKUP_RULE_TYPE = "lookup-rule"
@@ -76,8 +77,15 @@ class LookupRuleModel:
         return results
 
     @classmethod
-    def load(cls, path: Path) -> "LookupRuleModel":
-        """Read a model file written by ``training/export_lookup_model.py``."""
+    def load(
+        cls, path: Path, expected_event_ids: Sequence[str] | None = None
+    ) -> "LookupRuleModel":
+        """Read a model file written by ``training/export_lookup_model.py``.
+
+        The file's event IDs must equal ``expected_event_ids``: the HDFS
+        parser's IDs by default, or ``BglEventMatcher().event_ids`` for a BGL
+        model (``training/export_bgl_lookup_model.py``, US-8-T-3).
+        """
         try:
             data = json.loads(path.read_text())
             if data["type"] != LOOKUP_RULE_TYPE:
@@ -90,7 +98,9 @@ class LookupRuleModel:
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise AnomalyModelUnavailableError(f"Can't read model file {path}: {exc}") from exc
 
-        expected = EventMatcher().event_ids
+        expected = (
+            EventMatcher().event_ids if expected_event_ids is None else list(expected_event_ids)
+        )
         if event_ids != expected:
             raise AnomalyModelUnavailableError(
                 f"Model {path} was trained on different event IDs than the parser assigns."
@@ -98,20 +108,27 @@ class LookupRuleModel:
         return cls(name, event_ids, vectors)
 
 
-@lru_cache(maxsize=1)
-def _load_model(path: str) -> AnomalyModel:
-    return LookupRuleModel.load(Path(path))
+@lru_cache(maxsize=2)  # one HDFS model and one BGL model
+def _load_model(path: str, log_format: str = "hdfs") -> AnomalyModel:
+    expected = BglEventMatcher().event_ids if log_format == "bgl" else None
+    return LookupRuleModel.load(Path(path), expected)
 
 
-def get_anomaly_model() -> AnomalyModel:
-    """Load the model named by MODEL_PATH once; raise if it isn't there.
+def get_anomaly_model(log_format: str = "hdfs") -> AnomalyModel:
+    """Load the model for a file format once; raise if it isn't there (US-8-T-4).
 
-    A relative path is read from the repo root, whatever the working directory.
+    ``"bgl"`` reads ``BGL_MODEL_PATH`` (default ``models/bgl_lookup.json``) and
+    expects the BGL event IDs. Any other format reads ``MODEL_PATH`` and expects
+    the HDFS ones, exactly as before. A relative path is read from the repo
+    root, whatever the working directory.
 
     Loaded on first use, not at startup, so a missing file only affects uploads
     and not browsing or filtering. A failed load isn't cached, so adding the
     file fixes the next upload without a restart.
     """
-    path = Path(os.environ.get("MODEL_PATH", DEFAULT_MODEL_PATH))
+    if log_format == "bgl":
+        path = Path(os.environ.get("BGL_MODEL_PATH", DEFAULT_BGL_MODEL_PATH))
+    else:
+        path = Path(os.environ.get("MODEL_PATH", DEFAULT_MODEL_PATH))
     # A relative path means "from the repository root", whatever directory the server started in.
-    return _load_model(str(path if path.is_absolute() else REPO_ROOT / path))
+    return _load_model(str(path if path.is_absolute() else REPO_ROOT / path), log_format)

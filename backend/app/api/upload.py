@@ -26,7 +26,7 @@ router = APIRouter()
 MAX_FILE_SIZE_BYTES = 200 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".log", ".txt"}
 LineIndexer = Callable[[str, list[ParsedLine]], int]
-BlockScorer = Callable[[list[ParsedLine]], list[BlockResult]]
+BlockScorer = Callable[[LogFormat, list[ParsedLine]], list[BlockResult]]
 AnomalyIndexer = Callable[[str, list[BlockResult]], int]
 
 
@@ -53,10 +53,11 @@ def get_block_scorer() -> BlockScorer:
 
     The model loads when the scorer is called, not when this dependency is
     built, so a missing model file can't turn a bad upload's 400 into a 500.
+    The model is picked by the detected format: BGL files use the BGL model.
     """
 
-    def scorer(lines: list[ParsedLine]) -> list[BlockResult]:
-        return score_blocks(lines, get_anomaly_model())
+    def scorer(log_format: LogFormat, lines: list[ParsedLine]) -> list[BlockResult]:
+        return score_blocks(lines, get_anomaly_model(log_format))
 
     return scorer
 
@@ -127,7 +128,7 @@ def upload_logs(
     file_id = uuid4().hex
 
     try:
-        blocks = scorer(parsed_lines)
+        blocks = scorer(log_format, parsed_lines)
     except AnomalyModelUnavailableError as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
