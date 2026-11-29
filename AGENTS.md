@@ -80,7 +80,7 @@ registration and `docs/results.md` before implementation.
 - **Frontend:** Node 20+, Vite, React, TypeScript (strict), ESLint, the browser `fetch` API.
 - **Search:** OpenSearch 2.x, single node, security plugin disabled for local development only.
 - **Local ports:** backend `8000`, frontend `5173`, OpenSearch `9200`.
-- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`) and `MODEL_PATH` (the anomaly model file, default `models/baseline_lookup.json`; create it with `python training/export_lookup_model.py`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
+- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`) and `MODEL_PATH` (the anomaly model file, default `models/baseline_lookup.json`; create it with `python training/export_lookup_model.py`) and `ACCURACY_REPORT_PATH` (the accuracy report, default `eval/results/latest_report.json`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
 - **Data:** the sample everyone tests on is `data/samples/hdfs_100k.log`, created by `scripts/download_hdfs.py` (#23).
 
 ## Contracts (do not change without team agreement)
@@ -403,6 +403,13 @@ stored anomaly verdict.
 - `502 {"detail": "The language model is unavailable."}` for a model outage.
 - `500 {"detail": "Internal Server Error"}` for search, invalid-cache or cache
   write failures; an uncached result is never returned as though it were saved.
+
+**`GET /api/accuracy`** (US-6-T-6): the latest accuracy report for the Accuracy page
+
+- `200` with the JSON of the file at `ACCURACY_REPORT_PATH` (default `eval/results/latest_report.json`), unchanged; its format is in "Accuracy report" below.
+- `404 {"detail": "No accuracy report yet."}` when the file doesn't exist.
+- `500 {"detail": "The accuracy report can't be read."}` when it isn't valid JSON or doesn't match the format below: every field the page reads must be present with its type (strings for `generated_at` and the model and set names, whole numbers of 0 or more for `total` and `correct` in `questions` and each `by_answer_type` entry, numbers for each split's `precision`, `recall` and `f1`). Extra fields are allowed and returned.
+- Read-only: the endpoint never writes or regenerates the report. The path comes from the `get_accuracy_report` dependency so tests can use a temporary file.
 
 **`POST /api/ask`** (#69): JSON body `{"file_id": "3f2a9c...", "question": "How many ERROR lines are there?"}`
 

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { getHistogram, MOCK_HISTOGRAM, type HistogramInterval, type HistogramQuery, type HistogramResponse } from '../api'
+import type { UnitKind } from '../levels'
 import TimelineChart from './TimelineChart'
 import type { TimelineRange } from '../timelineRange'
 
@@ -13,12 +14,15 @@ interface Result {
 }
 
 /** Request lifecycle is independent of table pagination and never displays another query's results. */
-function LogTimeline({ query, unavailable, range, onSelectRange, onClearRange }: {
+function LogTimeline({ query, unavailable, range, onSelectRange, onClearRange, levels, unit }: {
   query: HistogramQuery | null
   unavailable?: string
   range?: TimelineRange
   onSelectRange?: (range: TimelineRange) => void
   onClearRange?: () => void
+  /** The levels this file has and what its scored units are called (#146). */
+  levels?: string[]
+  unit?: UnitKind
 }) {
   const heading = useId()
   const [result, setResult] = useState<Result | null>(null)
@@ -82,7 +86,7 @@ function LogTimeline({ query, unavailable, range, onSelectRange, onClearRange }:
         <p className="timeline-note">No timestamped lines match these filters.</p>
       ) : (
         <>
-          <TimelineChart key={key} data={data} range={range} onSelectRange={onSelectRange} kind={kind} />
+          <TimelineChart key={key} data={data} range={range} onSelectRange={onSelectRange} kind={kind} levels={levels} unit={unit} />
           {data.buckets.some((bucket) => bucket.flagged !== undefined) && (
             <p className="timeline-note">Flagged blocks are counted across this file within the time range; search, level and block filters apply only to line counts. Blocks without timestamps are omitted.</p>
           )}

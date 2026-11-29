@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { HistogramBucket, HistogramResponse } from '../api'
+import { chartSeries, levelsInFile, unitNoun, type Series, type UnitKind } from '../levels'
 import { overlappingBuckets, rangeForBuckets, utcTime, type TimelineRange } from '../timelineRange'
 import { useTimelineSelection } from './useTimelineSelection'
 import TimelineBars from './TimelineBars'
@@ -12,11 +13,6 @@ const BOTTOM = HEIGHT - 44
 const STRIP_Y = 26
 const STRIP_HEIGHT = 12
 
-const SERIES = [
-  { key: 'total', label: 'Total', className: 'timeline-total', dash: undefined },
-  { key: 'WARN', label: 'WARN', className: 'timeline-warn', dash: '8 4' },
-  { key: 'ERROR', label: 'ERROR', className: 'timeline-error', dash: '2 4' },
-] as const
 
 /** The API's zone-less timestamps are UTC, not the browser's local time. */
 function utcDate(value: string): Date {
@@ -27,21 +23,33 @@ function utcLabel(value: string): string {
   return utcDate(value).toISOString().slice(0, 19).replace('T', ' ') + ' UTC'
 }
 
-function bucketDetails(bucket: HistogramBucket): string {
+function bucketDetails(bucket: HistogramBucket, series: Series[], unit: UnitKind): string {
+  const noun = unitNoun(unit)
   const flagged = bucket.flagged === undefined
-    ? 'flagged blocks unavailable'
-    : `${bucket.flagged} flagged ${bucket.flagged === 1 ? 'block' : 'blocks'}`
-  return `${utcLabel(bucket.start)} · Total ${bucket.total} · WARN ${bucket.levels.WARN ?? 0} · ERROR ${bucket.levels.ERROR ?? 0} · ${flagged}`
+    ? `flagged ${noun}s unavailable`
+    : `${bucket.flagged} flagged ${bucket.flagged === 1 ? noun : `${noun}s`}`
+  const counts = series
+    .map((one) => `${one.label} ${one.key === 'total' ? bucket.total : (bucket.levels[one.key] ?? 0)}`)
+    .join(' · ')
+  return `${utcLabel(bucket.start)} · ${counts} · ${flagged}`
 }
 
 /** Presentational SVG: positions and counts come exclusively from histogram buckets. */
-function TimelineChart({ data, range, onSelectRange, kind = 'line' }: {
+function TimelineChart({ data, range, onSelectRange, kind = 'line', levels = [], unit = 'unknown' }: {
   data: HistogramResponse
   range?: TimelineRange
   onSelectRange?: (range: TimelineRange) => void
   /** Lines (default) or bars (US-9-T-2); both use the same scales. */
   kind?: 'line' | 'bar'
+  /** The levels this file has (#146); empty keeps the HDFS pair. */
+  levels?: string[]
+  unit?: UnitKind
 }) {
+  // The levels these buckets actually contain, so a file with SEVERE but no
+  // FAILURE charts SEVERE. `levels` is only the fallback for empty buckets.
+  const present = levelsInFile(data)
+  const series = chartSeries(present.length ? present : levels.length ? levels : ['INFO', 'WARN', 'ERROR'])
+  const noun = unitNoun(unit)
   const id = useId()
   const chart = useRef<SVGSVGElement>(null)
   const [width, setWidth] = useState(800)
@@ -88,21 +96,21 @@ function TimelineChart({ data, range, onSelectRange, kind = 'line' }: {
   return (
     <>
       <ul className="timeline-legend" aria-label="Timeline series">
-        {SERIES.map((series) => (
-          <li key={series.key}>
+        {series.map((one) => (
+          <li key={one.key}>
             <svg width="28" height="12" aria-hidden="true">
-              <line x1="0" x2="28" y1="6" y2="6" className={series.className} strokeWidth="2" strokeDasharray={series.dash} />
+              <line x1="0" x2="28" y1="6" y2="6" className={one.className} strokeWidth="2" strokeDasharray={one.dash} />
             </svg>
-            {series.label}
+            {one.label}
           </li>
         ))}
-        <li><span className="timeline-flag-swatch" aria-hidden="true" /> Flagged blocks (darker = more)</li>
+        <li><span className="timeline-flag-swatch" aria-hidden="true" /> Flagged {noun}s (darker = more)</li>
       </ul>
       {missingFlags && <p className="timeline-note">Anomaly markers unavailable — counts are missing for some time buckets.</p>}
       {onSelectRange && <p id={`${id}-instructions`} className="timeline-note">Drag across the plot to filter whole time buckets. Keyboard: Left/Right or Home/End to move, Enter or Space to start and apply a range, Escape to cancel.</p>}
       <svg ref={chart} className={`timeline-chart${onSelectRange ? ' timeline-selectable' : ''}`} viewBox={`0 0 ${width} ${HEIGHT}`} role="group" aria-labelledby={`${id}-title ${id}-description`} aria-describedby={onSelectRange ? `${id}-instructions` : undefined} tabIndex={onSelectRange ? 0 : undefined} {...selection.handlers}>
         <title id={`${id}-title`}>Log activity over time</title>
-        <desc id={`${id}-description`}>Lines per bucket, starting at zero, drawn as {kind === 'bar' ? 'bars: total, WARN and ERROR side by side' : 'lines. Solid: total; dashed: WARN; dotted: ERROR'}. Amber cells above the plot mark buckets with flagged blocks; darker means more. Focus a time bucket for its values. All times are UTC.</desc>
+        <desc id={`${id}-description`}>Lines per bucket, starting at zero, drawn as {kind === 'bar' ? `bars, side by side: ${series.map((one) => one.label).join(', ')}` : `lines: ${series.map((one) => one.label).join(', ')}`}. Amber cells above the plot mark buckets with flagged {noun}s; darker means more. Focus a time bucket for its values. All times are UTC.</desc>
         {[0, maximum / 2, maximum].map((value) => (
           <g key={value} className="timeline-axis">
             <line x1={LEFT} x2={right} y1={y(value)} y2={y(value)} />
@@ -111,11 +119,11 @@ function TimelineChart({ data, range, onSelectRange, kind = 'line' }: {
         ))}
         <text className="timeline-axis-label" x={LEFT} y="18">Lines / bucket</text>
         {highlighted && <rect className={`timeline-selection${selection.preview ? ' timeline-preview' : ''}`} aria-label={selection.preview ? 'Range preview' : 'Applied time range'} x={bandLeft} y={TOP} width={bandRight - bandLeft} height={BOTTOM - TOP} />}
-        {kind === 'bar' && <TimelineBars buckets={buckets} series={SERIES} x={x} y={y} slot={slot} left={LEFT} right={right} />}
-        {kind === 'line' && SERIES.map((series) => (
-          <g key={series.key} className={series.className} fill="none" strokeWidth="2" strokeDasharray={series.dash}>
-            <polyline aria-label={`${series.label} lines`} points={buckets.map((bucket) => `${x(bucket)},${y(series.key === 'total' ? bucket.total : bucket.levels[series.key] ?? 0)}`).join(' ')} />
-            {buckets.length === 1 && <circle cx={x(buckets[0])} cy={y(series.key === 'total' ? buckets[0].total : buckets[0].levels[series.key] ?? 0)} r="3" />}
+        {kind === 'bar' && <TimelineBars buckets={buckets} series={series} x={x} y={y} slot={slot} left={LEFT} right={right} />}
+        {kind === 'line' && series.map((one) => (
+          <g key={one.key} className={one.className} fill="none" strokeWidth="2" strokeDasharray={one.dash}>
+            <polyline aria-label={`${one.label} lines`} points={buckets.map((bucket) => `${x(bucket)},${y(one.key === 'total' ? bucket.total : bucket.levels[one.key] ?? 0)}`).join(' ')} />
+            {buckets.length === 1 && <circle cx={x(buckets[0])} cy={y(one.key === 'total' ? buckets[0].total : buckets[0].levels[one.key] ?? 0)} r="3" />}
           </g>
         ))}
         {buckets.map((bucket) => (
@@ -123,20 +131,20 @@ function TimelineChart({ data, range, onSelectRange, kind = 'line' }: {
             {bucket.flagged !== undefined && bucket.flagged > 0 && (
               <rect
                 className="timeline-flag"
-                aria-label={`${bucket.flagged} flagged ${bucket.flagged === 1 ? 'block' : 'blocks'} at ${utcLabel(bucket.start)}`}
+                aria-label={`${bucket.flagged} flagged ${bucket.flagged === 1 ? noun : `${noun}s`} at ${utcLabel(bucket.start)}`}
                 x={cellLeft(bucket)} y={STRIP_Y} width={cell} height={STRIP_HEIGHT} rx="2"
                 opacity={0.3 + 0.7 * bucket.flagged / mostFlagged}
-              ><title>{`${bucket.flagged} flagged ${bucket.flagged === 1 ? 'block' : 'blocks'}`}</title></rect>
+              ><title>{`${bucket.flagged} flagged ${bucket.flagged === 1 ? noun : `${noun}s`}`}</title></rect>
             )}
             <circle
               className="timeline-hit"
               cx={x(bucket)} cy={y(bucket.total)} r="6"
-              tabIndex={0} role="img" aria-label={bucketDetails(bucket)}
+              tabIndex={0} role="img" aria-label={bucketDetails(bucket, series, unit)}
               onFocus={() => setFocused(bucket.start)}
               onBlur={() => setFocused(null)}
               onMouseEnter={() => setHovered(bucket.start)}
               onMouseLeave={() => setHovered(null)}
-            ><title>{bucketDetails(bucket)}</title></circle>
+            ><title>{bucketDetails(bucket, series, unit)}</title></circle>
           </g>
         ))}
         {indices.map((index) => {
@@ -153,7 +161,7 @@ function TimelineChart({ data, range, onSelectRange, kind = 'line' }: {
       </svg>
       {previewRange && <p className="timeline-note" role="status">Range preview: {previewRange.start.replace('T', ' ')} – {previewRange.end.replace('T', ' ')} UTC. Release or confirm to apply.</p>}
       <p className="timeline-details" aria-live="polite">
-        {selected ? bucketDetails(selected) : 'Hover over or focus a time bucket to inspect its counts. All times are UTC.'}
+        {selected ? bucketDetails(selected, series, unit) : 'Hover over or focus a time bucket to inspect its counts. All times are UTC.'}
       </p>
     </>
   )
