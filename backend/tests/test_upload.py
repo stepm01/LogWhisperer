@@ -216,7 +216,7 @@ def test_US_8_T_1_AC3_upload_detects_bgl_once_and_indexes_with_one_parser(
         True,
     ]
     assert [line.event_id for line in indexed_lines] == [
-        None,
+        "B77",
         None,
         None,
         None,
@@ -248,6 +248,44 @@ def test_US_8_T_1_AC3_unknown_upload_keeps_even_valid_later_lines_unparsed(
     assert response.json()["lines_parsed"] == 0
     assert response.json()["lines_unparsed"] == 21
     assert all(not line.parsed for line in indexer.call_args.args[1])
+
+
+def test_US_8_T_2_AC6_upload_indexes_bgl_event_ids_in_physical_line_order(
+    api: tuple[TestClient, Mock],
+) -> None:
+    client, indexer = api
+    prefix = (
+        "1117838570 2005.06.03 R02-M1-N0-C:J12-U11 "
+        "2005-06-03-15.42.50.675872 R02-M1-N0-C:J12-U11 RAS KERNEL INFO "
+    )
+    messages = [
+        "instruction cache parity error corrected",
+        "rts internal error",
+        "unknown diagnostic",
+    ]
+    content = "\n".join(
+        [
+            prefix + messages[0],
+            "unparsed",
+            "APPREAD " + prefix + messages[1],
+            prefix + messages[2],
+        ]
+    )
+
+    response = client.post(
+        "/api/logs/upload",
+        files={"file": ("bgl.log", content.encode(), "text/plain")},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["format"] == "bgl"
+    assert response.json()["lines_parsed"] == 3
+    file_id, lines = indexer.call_args.args
+    assert file_id == response.json()["file_id"]
+    assert [line.line_no for line in lines] == [1, 2, 3, 4]
+    assert [line.event_id for line in lines] == ["B77", None, "B107", None]
+    assert [line.message for line in lines] == [messages[0], None, messages[1], messages[2]]
+    assert [line.raw for line in lines] == content.splitlines()
 
 
 def test_US_8_T_1_AC4_hdfs_upload_reports_format_without_changing_lines(

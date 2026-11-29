@@ -10,6 +10,7 @@ from opensearchpy import ConnectionError, OpenSearch, RequestError
 from opensearchpy.helpers import BulkIndexError
 
 from app.models import ParsedLine
+from app.parsing import parse_bgl_line
 from app.search import client as search_client
 from app.search import index_lines, indexing
 
@@ -148,6 +149,34 @@ def test_preserves_unparsed_raw_and_null_fields(transport: Mock) -> None:
         "block_ids": [],
         "event_id": None,
     }
+
+
+def test_US_8_T_2_AC6_bulk_serialization_preserves_bgl_id_and_other_fields(
+    transport: Mock,
+) -> None:
+    raw = (
+        "1117838570 2005.06.03 R02-M1-N0-C:J12-U11 "
+        "2005-06-03-15.42.50.675872 R02-M1-N0-C:J12-U11 RAS KERNEL INFO "
+        "rts internal error"
+    )
+    line = parse_bgl_line(raw, 7)
+    before = line.model_dump()
+    transport.side_effect = [True, ACKNOWLEDGED, bulk_success(1), REFRESHED]
+
+    assert index_lines("bgl-file", [line]) == 1
+
+    metadata, document = map(
+        json.loads, transport.call_args_list[2].kwargs["body"].splitlines()
+    )
+    assert metadata["index"]["_id"] == "bgl-file:7"
+    assert document == {
+        **line.model_dump(mode="json"),
+        "file_id": "bgl-file",
+    }
+    assert document["event_id"] == "B107"
+    assert document["timestamp"] == "2005-06-03T15:42:50.675872"
+    assert document["block_ids"] == ["bgl_node_R02-M1-N0-C:J12-U11"]
+    assert line.model_dump() == before
 
 
 def test_ids_isolate_files_and_are_stable_on_retry(transport: Mock) -> None:

@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.accuracy import router as accuracy_router
 from app.api.anomalies import router as anomalies_router
 from app.api.ask import router as ask_router
 from app.api.histogram import router as histogram_router
@@ -20,6 +21,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(accuracy_router)
 app.include_router(anomalies_router)
 app.include_router(ask_router)
 app.include_router(histogram_router)
