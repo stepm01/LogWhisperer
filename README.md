@@ -158,7 +158,7 @@ Then download `HDFS_v1.zip` from [Loghub on Zenodo](https://zenodo.org/records/8
 python training/export_lookup_model.py   # writes models/baseline_lookup.json (a few minutes the first time)
 ```
 
-Docker Compose mounts `./models` into the backend, so no restart is needed: the next upload loads the file. Without Docker, a relative `MODEL_PATH` is read from the repository root, so the default works from any directory; set an absolute path to use another file.
+Docker Compose mounts `./models` into the backend, so no restart is needed: the next upload loads the file. Without Docker, a relative `MODEL_PATH` is read from the repository root, so the default works from any directory; set an absolute path to use another file. BGL log files are scored with a second model file, `models/bgl_lookup.json` (`BGL_MODEL_PATH`), made by `python training/export_bgl_lookup_model.py` (from #183, US-8-T-3); a BGL upload returns the same "anomaly model is not available" error until it exists, and HDFS uploads don't need it.
 
 ### Running without Docker
 
