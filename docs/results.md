@@ -75,13 +75,23 @@ Both runs used the same 65 questions (`questions_v2`), the same uploaded `hdfs_d
 
 **Recommendation (for the team to decide in #154):** keep the API model as the default. Our model is free to run and about 3x cheaper per 100 questions, but it gets half the questions right (51% against 98%) and is slower on a laptop (8.8 s against 4.9 s per answer). It would need training pairs for times, yes/no and lists before it could replace the API model; offer it as the optional "Our fine-tuned model" choice only.
 
+## Fine-tuned question model runs (#151)
+
+Our model writes the OpenSearch query from the app's prompt, as the API model does in the query step. Scores come from `training/score_finetune.py`: each of the 32 validation pairs from #150 is checked against the indexed demo sample. The three columns are output that parses as the app's `GeneratedQuery`, output that passes `guard_query`, and the right answer.
+
+| Date | Run name | Who | Base model | Data | Valid JSON | Passes guard | Right answer | GPU | W&B | Model |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-23 | query-lora-qwen25-coder-1p5b-v1 | @stepm01 | `Qwen/Qwen2.5-Coder-1.5B-Instruct`, LoRA r=16, 3 epochs | 128 training pairs | 32/32 (100%) | 32/32 (100%) | 32/32 (100%): aggregation 11/11, count 12/12, lines 6/6, unsupported 3/3 | Free T4, 0.31 h | [idqoxvgb](https://wandb.ai/log-whisperer/logwhisperer/runs/idqoxvgb) | [HF](https://huggingface.co/logwhisperer-models/logwhisperer/tree/main/query-lora-qwen25-coder-1p5b-v1) |
+
+**Read 32/32 with care.** Each validation pair reuses a training template with the same values and only new wording. All 32 of their target queries also appear in the training pairs, and the model wrote 31 of them character for character. So this run shows the model maps reworded questions to the right query and always writes safe, valid JSON. It does not show that the model handles new kinds of questions. The real test is the 65-question evaluation set, which leaves out every pair's question and answer. That run needs our model served in the app (#152) and is compared with the API model in #154.
+
 ## GPU spending
 
 Budget cap: **$0 for GPUs** (fine-tuning runs on Kaggle or Colab's free GPUs) and **$5 for API calls** (generating extra training pairs), agreed by the Product Owner on 2026-11-23 in [#137](https://github.com/stepm01/LogWhisperer/issues/137). Record every run here, including free ones.
 
 | Date | Who | Service | Hours | Cost |
 |---|---|---|---|---|
-| | | | | |
+| 2026-11-23 | @stepm01 | Free T4 notebook: #151 run `query-lora-qwen25-coder-1p5b-v1` (0.31 h), plus an earlier attempt stopped after 0.18 h and one that failed at startup | 0.5 | $0 |
 
 ## Root-cause summary checks
 

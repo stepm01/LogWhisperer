@@ -1,0 +1,307 @@
+{
+  "run": "query-lora-qwen25-coder-1p5b-v1",
+  "predictions": "logwhisperer-models/logwhisperer/query-lora-qwen25-coder-1p5b-v1/predictions.jsonl",
+  "total": 32,
+  "valid_json": 32,
+  "valid_json_rate": 1.0,
+  "passes_guard": 32,
+  "passes_guard_rate": 1.0,
+  "correct": 32,
+  "correct_rate": 1.0,
+  "by_answer_type": {
+    "aggregation": {
+      "total": 11,
+      "valid_json": 11,
+      "valid_json_rate": 1.0,
+      "passes_guard": 11,
+      "passes_guard_rate": 1.0,
+      "correct": 11,
+      "correct_rate": 1.0
+    },
+    "count": {
+      "total": 12,
+      "valid_json": 12,
+      "valid_json_rate": 1.0,
+      "passes_guard": 12,
+      "passes_guard_rate": 1.0,
+      "correct": 12,
+      "correct_rate": 1.0
+    },
+    "lines": {
+      "total": 6,
+      "valid_json": 6,
+      "valid_json_rate": 1.0,
+      "passes_guard": 6,
+      "passes_guard_rate": 1.0,
+      "correct": 6,
+      "correct_rate": 1.0
+    },
+    "unsupported": {
+      "total": 3,
+      "valid_json": 3,
+      "valid_json_rate": 1.0,
+      "passes_guard": 3,
+      "passes_guard_rate": 1.0,
+      "correct": 3,
+      "correct_rate": 1.0
+    }
+  },
+  "results": [
+    {
+      "id": "count_block-4-blk_-5379271593444524384",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_block-4-blk_1726193715328988303",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_component-4-dfs.DataNode$DataTransfer",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_component-4-dfs.FSDataset",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_component_day-4-dfs.DataNode-2008-11-11",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_component_day-4-dfs.FSNamesystem-2008-11-10",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_level_component-4-WARN-dfs.FSNamesystem",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_phrase_component-4-Transmitted block-dfs.DataNode$DataTransfer",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_warn_window-4-WARN-200811101200-1245",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_warn_window-4-WARN-200811101821-1836",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_window-4-all-200811100251-0321",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "count_window-4-all-200811100827-0837",
+      "answer_type": "count",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "lines_block-4-blk_-575173595172361356",
+      "answer_type": "lines",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "lines_block-4-blk_-775926635729849903",
+      "answer_type": "lines",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "lines_phrase_window-4-Served block-200811101258-1303",
+      "answer_type": "lines",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "lines_phrase_window-4-Transmitted block-200811102223-2228",
+      "answer_type": "lines",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "lines_warn_component_window-4-dfs.DataNode$DataXceiver-200811092248-2258",
+      "answer_type": "lines",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "lines_warn_component_window-4-dfs.DataNode$DataXceiver-200811101316-1326",
+      "answer_type": "lines",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "per_day-4-WARN",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "per_day-4-dfs.FSNamesystem",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "per_hour_component-4-dfs.DataNode$DataXceiver",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "per_hour_component-4-dfs.PendingReplicationBlocks$PendingReplicationMonitor",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "per_hour_phrase-4-Exception writing block",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "per_hour_phrase-4-Served block",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "top_blocks_window-4-3-200811110554-0604",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "top_blocks_window-4-5-200811102120-2140",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "top_components-4-WARN-3",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "top_components-4-all-2",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "top_components-4-all-5",
+      "answer_type": "aggregation",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "unsupported_change-4",
+      "answer_type": "unsupported",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "unsupported_memory-4",
+      "answer_type": "unsupported",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    },
+    {
+      "id": "unsupported_other_file-4",
+      "answer_type": "unsupported",
+      "valid_json": true,
+      "passes_guard": true,
+      "correct": true,
+      "reason": null
+    }
+  ]
+}
