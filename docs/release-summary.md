@@ -1,6 +1,6 @@
 # Release summary: LogWhisperer v1.0
 
-November 29, 2026. Checked on `main` at `d0e9cb7`. Stories 1–4 were accepted in earlier sprints. Stories 5–8 meet their criteria on `main` and are presented for Product Owner acceptance at the Sprint 4 review.
+November 29, 2026. Checked on `main` at `d0e9cb7`. Stories 1–4 were accepted in earlier sprints, and Stories 5–8 were accepted by the Product Owner on November 29. Stories 9 and 10 are in progress until Sprint 4 ends on Tuesday, December 1. v1.0 is not published yet.
 
 Related: [release plan](release-plan.md) · [release notes](release-notes.md) · [test report](test-report.md) · [user guide](user-guide.md) · [results](results.md)
 
@@ -56,7 +56,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | Says "I don't know" instead of guessing when nothing matches | ✅ | `no_match` → "I don't know." |
 | At least 28 of the first 30 evaluation questions | ✅ | 30/30 |
 
-### Story 5: See errors and anomalies over time (5 pts, Must): built, for acceptance
+### Story 5: See errors and anomalies over time (5 pts, Must): accepted November 29
 
 *As an on-call engineer, I want to see a chart of errors and anomalies over time, so that I can see when the problem started.*
 
@@ -67,7 +67,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | Selecting a range on the chart filters the log list to that range | ✅ | Drag or keyboard selection sets From/To |
 | Works on the full HDFS sample without freezing the page | ✅ | Speed check test (#101); 155 buckets on the demo file |
 
-### Story 6: See how accurate the system is (5 pts, Should): built, for acceptance
+### Story 6: See how accurate the system is (5 pts, Should): accepted November 29
 
 *As a team lead evaluating the tool, I want to see how accurate the answers and anomaly flags are, so that I know whether to trust them.*
 
@@ -78,7 +78,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | Detector F1 is reported next to question-answering accuracy | ✅ | Report and Accuracy page |
 | Results are updated at the end of every sprint | ✅ | Sprint 3 and Sprint 4 runs in [results](results.md); the Sprint 4 report is from November 21 |
 
-### Story 7: Get a root-cause summary for an anomaly (5 pts, Should): built, for acceptance
+### Story 7: Get a root-cause summary for an anomaly (5 pts, Should): accepted November 29
 
 *As an on-call engineer, I want a short summary of what probably caused a flagged anomaly, so that I can start fixing it faster.*
 
@@ -89,7 +89,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | Says so when there isn't enough evidence | ✅ | `insufficient_evidence` → "Not enough evidence to explain this block" |
 | Checked by hand on 10 anomalies; results noted in the issue | ✅ | #111: 6 of 7 summaries correct, 1 partly correct; 3 "insufficient evidence" |
 
-### Story 8: Detect anomalies in a second log format (8 pts, Should): built, for acceptance
+### Story 8: Detect anomalies in a second log format (8 pts, Should): accepted November 29
 
 *As an on-call engineer, I want anomaly detection to work on BGL supercomputer logs, not just HDFS, so that I can use it on more than one kind of system.*
 
@@ -99,22 +99,22 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | Detector is evaluated on a BGL test split and F1 is recorded | ✅ | `bgl_v1` test: v1 F1 0.107, **v2 F1 0.678** ([results](results.md)) |
 | The UI works without changes for BGL logs | ✅ | Same screens: BGL levels, "Unusual nodes", 3,091 flagged nodes, timeline, Ask |
 
-### Story 9: Customize dashboard charts (5 pts, Could): partial
+### Story 9: Customize dashboard charts (5 pts, Could): in progress, not shipped yet
 
 | Criterion | | Status |
 |---|---|---|
-| I can pick the field to group by | ❌ | Backlog (#147) |
-| I can pick line or bar chart | ◐ | Built in #186, waiting for review |
-| I can pick the time bucket size | ◐ | Built in #186, waiting for review |
-| My choices persist while I use the app | ❌ | Backlog (#149) |
+| I can pick the field to group by | ❌ | Assigned for the rest of Sprint 4 (#147) |
+| I can pick line or bar chart | ◐ | Built in #186, waiting for review; not on the tested candidate |
+| I can pick the time bucket size | ◐ | Built in #186, waiting for review; not on the tested candidate |
+| My choices persist while I use the app | ❌ | Assigned for the rest of Sprint 4 (#149) |
 
-### Story 10: Use our fine-tuned model and compare it (8 pts, Could): cut
+### Story 10: Use our fine-tuned model and compare it (8 pts, Could): in progress, not shipped yet
 
 | Criterion | | Status |
 |---|---|---|
 | A small open model is fine-tuned on question-to-query pairs | ◐ | Done in #181 / #182 (32/32 on validation, $0 GPU), waiting for review |
-| The UI has a toggle between the API model and our model | ❌ | Draft #187; needs #152, which wasn't started |
-| A comparison table on the evaluation set shows accuracy, speed and cost for both | ❌ | Tool merged (#168); no run, because our model isn't served |
+| The UI has a toggle between the API model and our model | ◐ | Selector merged (#187); serving our model through `/api/ask` in review (#192) |
+| A comparison table on the evaluation set shows accuracy, speed and cost for both | ◐ | Tool merged (#168); the 65-question run of both models is in progress (#154) |
 
 ## Known bugs and problems
 
@@ -136,9 +136,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | Item | Source | Priority |
 |---|---|---|
 | Serve our fine-tuned model in the backend (#152), model toggle (#153 / #187), comparison on the evaluation set (#154) | Story 10 | Could |
-| Group the histogram by a chosen field (#147) | Story 9 | Could |
-| Keep chart choices while using the app (#149) | Story 9 | Could |
-| Merge chart settings (#186) and the fine-tuning PRs (#181, #182) once reviewed | Stories 9, 10 | Could |
+| Anything from Stories 9 and 10 that isn't finished and accepted by December 1: group by (#147), saved chart choices (#149), chart settings (#186), our model (#181, #182, #192), the comparison (#154) | Stories 9, 10 | Could |
 | Show only a block's lines in the log table (#126) | Story 3 follow-up | Could |
 | Fix the BGL end-of-minute time filter | Known problem 1 | Should |
 | Raise BGL recall: train on more recent data or add a sequence model | Known problem 2 | Should |

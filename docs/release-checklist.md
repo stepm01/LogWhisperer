@@ -12,7 +12,7 @@ Product Owner must accept the release before a v1.0 tag is published.
 | Checker (other than Austin) | Stepan (@stepm01), November 29, 2026 |
 | Date and operating system | November 29, 2026; macOS with Docker Desktop |
 | Exact main commit tested | `d0e9cb7` (new `git clone`) |
-| README-only setup result | Pass: `.env` from `.env.example` with a key, the two model files in `models/`, `docker compose up -d`, health ok. Base images reused because Docker Hub pulls timed out ([test report §3](test-report.md#3-fresh-clone-check-docker-compose-readme-only)) |
+| README-only setup result | **Not complete.** The app ran from a fresh source checkout with prerequisites already prepared: `.env` from `.env.example`, `docker compose up -d`, health ok. The images weren't rebuilt (Docker Hub pulls timed out) and the model files were copied from an existing export ([test report §3](test-report.md#3-fresh-clone-check-docker-compose-readme-only)). To close the gate, rerun the documented build and model export on the final candidate |
 | Required README corrections | Added: how to refresh the `frontend-node-modules` volume after dependency changes |
 | Sample hashes and configured model names | `hdfs_demo.log` `f214240d…`; `lookup-rule-hdfs-v1`, `lookup-rule-bgl-v2`, `claude-haiku-5-5` |
 | Upload/browse/filter/anomaly/timeline/question results | Pass: 24 of 24 end-to-end checks ([test report §2](test-report.md#2-end-to-end-checks-on-real-data)) |
@@ -29,7 +29,7 @@ Product Owner must accept the release before a v1.0 tag is published.
 - [x] Verify the exact questions/expected answers in [demo.md](demo.md) against
   the checksum-pinned sample with eval.verify, independently of the LLM.
 - [x] Resolve the #115 Compose/environment handoff for live API questions.
-- [x] Have the independent checker follow the README alone from a clean clone.
+- [ ] Have the independent checker follow the README alone from a clean clone.
   Record missing prerequisites or configuration as failures and fix the README
   through a reviewed PR. Existing-machine success is not a fresh-clone result.
 - [x] Exercise the full HDFS flow on the final main commit, including actual
@@ -67,11 +67,11 @@ records the gap and does not change time-filter contracts or runtime code.
 ## Publication gate
 
 - [ ] Every claimed story meets its acceptance criteria and is accepted by PO.
-- [x] A teammate has completed the final README-only fresh-clone check.
+- [ ] A teammate has completed the final README-only fresh-clone check.
 - [x] The final-main runtime flow, tests and required reports pass.
 - [ ] The demo, README and release notes are merged through reviewed PRs.
 - [ ] Record PO acceptance, the accepted commit and the actual release date.
-- [ ] On Sunday, November 29, create release/v1.0 from the accepted main
+- [ ] At the end of Sprint 4 (Tuesday, December 1), create release/v1.0 from the accepted main
   commit. Tag that same commit v1.0 and publish the GitHub release with the
   final notes.
 - [ ] Record the release URL and completed course-task submissions separately.

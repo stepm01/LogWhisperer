@@ -11,7 +11,7 @@
 |---|---|
 | Automated tests in CI (4 jobs) | **Pass:** 1,060 passed, 3 skipped, 0 failed |
 | End-to-end checks on real data | **Pass:** 24 of 24 |
-| Fresh-clone setup with Docker Compose | **Pass**, with one deviation and one setup problem found (below) |
+| Fresh-clone setup with Docker Compose | **Runs from a fresh checkout with prepared prerequisites.** The README-only build and model export still need a rerun; one setup problem found (below) |
 | Performance | **Pass:** 100,001-line upload in 7.4–8.7 s (limit 60 s) |
 | Model and question evaluation | HDFS F1 0.990 / 0.978, BGL F1 0.678, questions 61/65 |
 
@@ -73,7 +73,7 @@ The 3,091 flagged nodes match the v2 result recorded in [results.md](results.md)
 | Date and OS | November 29, 2026; macOS, Docker Desktop |
 | Commit | `d0e9cb7` from a new `git clone` of `main` |
 | Steps | `cp .env.example .env` with an API key, copy the two model files into `models/`, then `docker compose up -d` |
-| Result | **Pass.** Health ok; HDFS upload 201 (146 flagged) in 7.4 s; BGL upload 201 (3,091 flagged) in 6.7 s; Ask answered 58 for q007 with `claude-haiku-5-5`; Accuracy 61/65; the BGL page renders in the browser |
+| Result | **App works; README-only gate still open** (see deviations). Health ok; HDFS upload 201 (146 flagged) in 7.4 s; BGL upload 201 (3,091 flagged) in 6.7 s; Ask answered 58 for q007 with `claude-haiku-5-5`; Accuracy 61/65; the BGL page renders in the browser |
 | Key in the container | `ANTHROPIC_API_KEY` present; `LLM_MODEL` empty, so the default is used; `BGL_MODEL_PATH=/models/bgl_lookup.json`. This confirms #190 and #189. |
 
 **Deviations from a pure README run:**

@@ -6,7 +6,7 @@
 | **Scrum Master** | Stanley (@stanleys12) |
 | **Product Owner** | Stepan (@stepm01) |
 | **Stories** | Story 8: anomalies in a second log format (8 pts); Story 9: customize dashboard charts (5 pts); Story 10: use our fine-tuned model and compare it (8 pts); carry-over Stories 5, 6, 7 (15 pts) |
-| **Dates** | November 19 – November 29, 2026 (release day) |
+| **Dates** | November 19 – December 1, 2026 (first planned to end November 29) |
 | **Planning sources** | [Sprint 4 kickoff guide](../sprint-4-kickoff.md), planning issue [#137](https://github.com/stepm01/LogWhisperer/issues/137), [Scrum notes](../sprint-4-scrum.md), [burnup](../sprint-4-burnup.csv) |
 
 ## Sprint plan
@@ -58,7 +58,7 @@
 
 ## Sprint report
 
-**Outcome: goal met for BGL and the carry-over. Story 9 ships partially and Story 10 is cut**, as the planned cut order allows. Checked on `main` at `d0e9cb7` on November 29.
+**Status on November 29: goal met for BGL and the carry-over.** Stories 5–8 were accepted on November 29, checked on `main` at `d0e9cb7`. Stories 9 and 10 continue until the sprint ends on Tuesday, December 1; this report is updated then.
 
 **Delivered.**
 
@@ -85,11 +85,12 @@
 | Nov 23 | Fine-tuning runs on free Kaggle/Colab GPUs; cap $0 for GPUs and $5 for API calls |
 | Nov 25 | Added #184 (BGL lookup rule v2) after rule v1 drowned in false alarms (155,855 normal units flagged on test) |
 | Nov 25 | Story 9 ships partially: line or bar and bucket size (#148 / #186); group by (#147) and saved choices (#149) go to the backlog |
+| Nov 29 | Stories 5–8 accepted. Sprint 4 runs until Tuesday, December 1, so Stories 9 and 10 continue: #147 and #149 assigned again, and #152 reassigned to Stepan |
 
 **Not finished.**
 
-- **Story 9:** #186 (bucket size, lines or bars, and a flagged-block strip) is waiting for review. #147 and #149 are in the product backlog.
-- **Story 10:** serving our model (#152) wasn't started, so the toggle (#153, draft PR #187) and the comparison on the evaluation set (#154) can't run. The fine-tuning PRs #181 and #182 are waiting for review.
+- **Story 9:** #186 (bucket size, lines or bars, and a flagged-block strip) is waiting for review. #147 (Gantamir) and #149 (Austin) were assigned again on November 29.
+- **Story 10:** the model selector merged (#187). Serving our model (#152) was reassigned to Stepan and is in review (#192); it answered all five verified demo questions live. The 65-question comparison (#154) is running. The fine-tuning PRs #181 and #182 are waiting for review.
 - **#126** (show only a block's lines) wasn't started. The existing block filter (#87) covers the main use.
 
 **Review bottleneck.** On November 28, nine pull requests were waiting for review or merge. Most were reviewed and merged on November 29.

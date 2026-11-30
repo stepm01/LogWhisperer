@@ -1,6 +1,6 @@
 # Release plan: LogWhisperer v1.0
 
-**Release date:** Sunday, November 29, 2026 (end of Sprint 4)
+**Planned release date:** Tuesday, December 1, 2026, the end of Sprint 4 (first planned for Sunday, November 29). Not published yet.
 **Product Owner:** Stepan (@stepm01)
 **Release owner:** Austin (@austinlien), tracked in [#155](https://github.com/stepm01/LogWhisperer/issues/155)
 
@@ -17,7 +17,7 @@ The plan was set at the start of the project (README roadmap) and adjusted in ea
 | 1 | 1 Upload and browse, 2 Filter; project setup | 8 | Both accepted ([report](sprints/sprint-1.md)) |
 | 2 | 3 Unusual sequences flagged, 4 Ask in plain English | 16 | Groundwork done; both stories carried over ([report](sprints/sprint-2.md)) |
 | 3 | 3, 4 (carry-over); 5 Errors and anomalies over time, 6 Accuracy, 7 Root-cause summary | 31 | 3 and 4 accepted; 5–7 carried over ([report](sprints/sprint-3.md)) |
-| 4 | 5–7 (carry-over); 8 Second log format, 9 Custom charts, 10 Fine-tuned model | 36 | 5–8 built; 9 partial; 10 cut ([report](sprints/sprint-4.md)) |
+| 4 | 5–7 (carry-over); 8 Second log format, 9 Custom charts, 10 Fine-tuned model | 36 | 5–8 accepted on Nov 29; 9 and 10 in progress ([report](sprints/sprint-4.md)) |
 
 Total backlog for the release: 10 stories, 60 points.
 
@@ -29,7 +29,9 @@ Total backlog for the release: 10 stories, 60 points.
 | Should | 6, 7, 8 |
 | Could | 9, 10 |
 
-If time runs short, **cut Story 10 first, then Story 9** ([decisions.md §1](decisions.md)). On November 25 the Product Owner decided that Story 9 ships partially: line or bar and bucket size are in, while group by and saved choices go to the backlog. Story 10's serving, toggle and comparison weren't built by release day, so it is cut, and its fine-tuning work is reported as a result.
+If time runs short, **cut Story 10 first, then Story 9** ([decisions.md §1](decisions.md)). **November 25 plan:** Story 9 would ship partially (line or bar and bucket size in #186), with group by and saved choices moved to the backlog.
+
+**v1.0 scope as of November 29:** Sprint 4 runs until Tuesday, December 1, so Stories 9 and 10 continue. #147 (group by) and #149 (keep chart choices) are assigned again. Nothing from Story 9 is shipped until #186 merges and is checked on a new release candidate. For Story 10, the model selector is merged (#187) and serving our model is in review (#192); the comparison on the evaluation set (#154) is running. A story that isn't finished and accepted by then is listed as not shipped in the release summary.
 
 ## Release criteria
 
@@ -51,7 +53,7 @@ A release candidate on `main` ships when all of these hold:
 | Sat Nov 28 | Documents and slides; merge approved PRs |
 | Sun Nov 29 | Review and merge the remaining PRs, final checks on `main`, sprint review with PO acceptance, then the release branch `release/v1.0`, the `v1.0` tag and the GitHub release |
 
-What actually happened: most remaining PRs were reviewed and merged on Sunday, November 29, so the freeze slipped to release day. See the [Sprint 4 report](sprints/sprint-4.md).
+What actually happened: most remaining PRs were reviewed and merged on Sunday, November 29, and Stories 5–8 were accepted that day. Sprint 4 was then extended to Tuesday, December 1 so Stories 9 and 10 can finish, which moves the release branch, tag and GitHub release to that day. See the [Sprint 4 report](sprints/sprint-4.md).
 
 ## Release steps
 

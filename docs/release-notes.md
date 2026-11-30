@@ -1,6 +1,6 @@
 # v1.0 release notes
 
-Release date: Sunday, November 29, 2026. Release candidate: `main` at `d0e9cb7`, final checks recorded in the [test report](test-report.md). Prepared by Austin for #155; updated on release day with the final merged scope.
+Planned release date: Tuesday, December 1, 2026 (end of Sprint 4). **Not published yet.** Last tested candidate: `main` at `d0e9cb7`, with its checks in the [test report](test-report.md); the final candidate is retested before publishing. Prepared by Austin for #155; updated November 29 with the merged scope.
 
 ## What's in v1.0
 
@@ -14,7 +14,7 @@ LogWhisperer reads a system log, flags what looks unusual, and answers questions
 - **Explain this block (Story 7):** a short explanation of a flagged block. Every sentence cites lines you can click to jump to.
 - **BGL logs (Story 8):** BGL is parsed, matched to 120 event templates, scored per node, and shown with BGL's own levels and "Unusual nodes".
 
-Story 9 (custom charts) is partial and Story 10 (our fine-tuned model in the app) is cut. See the [release summary](release-summary.md).
+Stories 9 (custom charts) and 10 (our fine-tuned model in the app) are still in progress: #186, #192 and the comparison (#154) are in review. They will be listed here only if they are merged, checked on the final candidate and accepted. See the [release summary](release-summary.md).
 
 ## Results
 
@@ -60,5 +60,5 @@ Ports: frontend 5173, backend 8000, OpenSearch 9200. The [user guide](user-guide
 |---|---|
 | Release commit / `v1.0` tag | Set when the branch `release/v1.0` and tag `v1.0` are created from the accepted `main` commit |
 | Product Owner acceptance | At the Sprint 4 review, recorded in [sprint-4-scrum.md](sprint-4-scrum.md) |
-| Fresh-clone check | Passed on November 29 (Stepan); see the [test report](test-report.md#3-fresh-clone-check-docker-compose-readme-only) |
+| Fresh-clone check | Ran on November 29 (Stepan) with prebuilt images and copied model files, so the README-only gate is still open; see the [test report](test-report.md#3-fresh-clone-check-docker-compose-readme-only) |
 | GitHub release URL | Added after publishing |
