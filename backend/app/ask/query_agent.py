@@ -96,16 +96,42 @@ def generate_query(
         "output_tokens": response.usage.output_tokens,
     }
 
+    if response.stop_reason == "refusal":
+        return QueryResult(
+            status="unsupported",
+            explanation="The language model declined to answer this question.",
+            **usage,
+        )
+    if response.stop_reason == "max_tokens":
+        return QueryResult(
+            status="unsupported", explanation="The language model's answer was cut off.", **usage
+        )
+    generated = response.parsed_output
+    if generated is None:
+        return QueryResult(
+            status="unsupported", explanation="The language model returned no answer.", **usage
+        )
+    return check_generated(generated, file_id, **usage)
+
+
+def check_generated(
+    generated: GeneratedQuery,
+    file_id: str,
+    *,
+    model: str,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+) -> QueryResult:
+    """Turn a model's proposed query into a QueryResult, applying the guardrails.
+
+    Shared by the API model and our fine-tuned model (US-10-T-3), so whichever
+    model wrote the query, the same checks decide what runs.
+    """
+    usage = {"model": model, "input_tokens": input_tokens, "output_tokens": output_tokens}
+
     def unsupported(reason: str) -> QueryResult:
         return QueryResult(status="unsupported", explanation=reason, **usage)
 
-    if response.stop_reason == "refusal":
-        return unsupported("The language model declined to answer this question.")
-    if response.stop_reason == "max_tokens":
-        return unsupported("The language model's answer was cut off.")
-    generated = response.parsed_output
-    if generated is None:
-        return unsupported("The language model returned no answer.")
     if generated.status == "unsupported":
         return unsupported(generated.explanation)
     if generated.answer_type is None:

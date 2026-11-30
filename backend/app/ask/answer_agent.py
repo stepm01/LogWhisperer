@@ -257,6 +257,7 @@ def generate_answer(
     client: anthropic.Anthropic,
     *,
     search_client: OpenSearch | None = None,
+    answer_model: str | None = None,
 ) -> AnswerResult:
     """Execute #67's query and explain the returned facts with real line citations.
 
@@ -264,6 +265,10 @@ def generate_answer(
     other empty results, absent indices, refusals and invalid model citations
     return no_match with "I don't know." API failures raise LLMUnavailableError;
     unsafe queries and search failures propagate without invoking the model.
+
+    ``answer_model`` names the API model that writes the answer sentences when
+    another model wrote the query (US-10-T-3); by default the query's model does.
+    The result's ``model`` always names the query's model.
 
     A supplied search_client is owned by the caller (e.g. a FastAPI dependency).
     Otherwise this function creates and closes its own client. No endpoint or
@@ -318,7 +323,7 @@ def generate_answer(
     }
     try:
         answer = client.messages.parse(
-            model=result.model,
+            model=answer_model or result.model,
             max_tokens=2048,
             system=ANSWER_SYSTEM_PROMPT,
             messages=[{"role": "user", "content": json.dumps(payload)}],

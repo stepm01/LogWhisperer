@@ -1,0 +1,8 @@
+# Serving our fine-tuned query model for "model": "ours" (US-10-T-3, #152):
+#   python training/serve_query_model.py
+# Not needed for CI, the backend or the other training scripts.
+torch>=2.4
+transformers>=4.56,<6
+peft>=0.13,<1
+accelerate>=1.0,<2
+huggingface_hub>=0.26
