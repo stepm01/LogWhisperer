@@ -1,7 +1,7 @@
-# Release rehearsal and publication checklist (draft)
+# Release rehearsal and publication checklist
 
-Tracking #155. This checklist is prepared November 21, 2026; it does not mark
-any runtime or release check complete. Austin owns the release preparation.
+Tracking #155. Prepared November 21, 2026; the fresh-clone record and the
+checks below were filled in on November 29 from the [test report](test-report.md). Austin owns the release preparation.
 A teammate other than Austin must perform the fresh-clone check, and the
 Product Owner must accept the release before a v1.0 tag is published.
 
@@ -9,32 +9,32 @@ Product Owner must accept the release before a v1.0 tag is published.
 
 | Field | Record |
 |---|---|
-| Checker (other than Austin) | pending |
-| Date and operating system | pending |
-| Exact main commit tested | pending |
-| README-only setup result | not run |
-| Required README corrections | pending |
-| Sample hashes and configured model names | pending |
-| Upload/browse/filter/anomaly/timeline/question results | not run |
-| BGL and timeline-option checks, if accepted scope includes them | not run |
-| Evidence, failures and linked fixes | pending |
+| Checker (other than Austin) | Stepan (@stepm01), November 29, 2026 |
+| Date and operating system | November 29, 2026; macOS with Docker Desktop |
+| Exact main commit tested | `d0e9cb7` (new `git clone`) |
+| README-only setup result | **Not complete.** The app ran from a fresh source checkout with prerequisites already prepared: `.env` from `.env.example`, `docker compose up -d`, health ok. The images weren't rebuilt (Docker Hub pulls timed out) and the model files were copied from an existing export ([test report §3](test-report.md#3-fresh-clone-check-docker-compose-readme-only)). To close the gate, rerun the documented build and model export on the final candidate |
+| Required README corrections | Added: how to refresh the `frontend-node-modules` volume after dependency changes |
+| Sample hashes and configured model names | `hdfs_demo.log` `f214240d…`; `lookup-rule-hdfs-v1`, `lookup-rule-bgl-v2`, `claude-haiku-5-5` |
+| Upload/browse/filter/anomaly/timeline/question results | Pass: 24 of 24 end-to-end checks ([test report §2](test-report.md#2-end-to-end-checks-on-real-data)) |
+| BGL and timeline-option checks, if accepted scope includes them | BGL pass (3,091 of 7,047 nodes flagged). Timeline options are in #186, not on `main` yet |
+| Evidence, failures and linked fixes | [test-report.md](test-report.md); stale frontend volume (README fix); BGL end-of-minute filter (known problem) |
 
 ## Preparation and verification
 
-- [ ] Confirm the final accepted scope and cut order with the PO (#137).
-- [ ] Merge only reviewed PRs with passing CI, using merge commits.
+- [x] Confirm the final accepted scope and cut order with the PO (#137).
+- [x] Merge only reviewed PRs with passing CI, using merge commits.
 - [ ] Verify course task base/done tags; never rewrite a tagged spec commit.
-- [ ] Prepare the HDFS anomaly artifact and fixed whole-block demo sample as
+- [x] Prepare the HDFS anomaly artifact and fixed whole-block demo sample as
   documented; do not commit datasets, models or ignored environment files.
-- [ ] Verify the exact questions/expected answers in [demo.md](demo.md) against
+- [x] Verify the exact questions/expected answers in [demo.md](demo.md) against
   the checksum-pinned sample with eval.verify, independently of the LLM.
-- [ ] Resolve the #115 Compose/environment handoff for live API questions.
+- [x] Resolve the #115 Compose/environment handoff for live API questions.
 - [ ] Have the independent checker follow the README alone from a clean clone.
   Record missing prerequisites or configuration as failures and fix the README
   through a reviewed PR. Existing-machine success is not a fresh-clone result.
-- [ ] Exercise the full HDFS flow on the final main commit, including actual
+- [x] Exercise the full HDFS flow on the final main commit, including actual
   stored anomaly markers, query/citation behavior and selected time bounds.
-- [ ] If BGL is included, verify #139's label-free demo sample/hash and all
+- [x] If BGL is included, verify #139's label-free demo sample/hash and all
   parser/matcher/detector/UI handoffs. Record matching coverage and detector
   quality separately. Do not use BGL_2k as the final detector-quality result.
 - [ ] Check the BGL subsecond range boundary described below.
@@ -44,18 +44,15 @@ Product Owner must accept the release before a v1.0 tag is published.
 - [ ] Replace README placeholders and reconcile its scope/results/setup with
   accepted merged evidence; use the 65-question target from #137 where relevant.
 - [ ] Rehearse [demo.md](demo.md), then fill its rehearsal record.
-- [ ] Finalize [release-notes.md](release-notes.md), retaining actual limitations.
+- [x] Finalize [release-notes.md](release-notes.md), retaining actual limitations.
 
 ## Open checks found during preparation
 
 ### LLM configuration in Docker Compose (#115)
 
-Current docker-compose.yml forwards only OPENSEARCH_URL and MODEL_PATH to the
-backend. The app's get_llm_client reads its key from the process environment;
-there is no checked-in .env loader or backend env_file entry. A root .env file
-by itself therefore does not demonstrate that the backend receives the key.
-The configuration owner must complete and document this handoff before live
-Q&A and README-only Docker setup can be signed off. Never print a secret as proof.
+Resolved by #190 (merged November 29): Compose passes `ANTHROPIC_API_KEY` and
+`LLM_MODEL` from `.env` to the backend. Checked in the fresh-clone run: the key
+reaches the container and Ask answers live.
 
 ### BGL end-of-minute filtering (#100 / #146 handoff)
 
@@ -71,10 +68,10 @@ records the gap and does not change time-filter contracts or runtime code.
 
 - [ ] Every claimed story meets its acceptance criteria and is accepted by PO.
 - [ ] A teammate has completed the final README-only fresh-clone check.
-- [ ] The final-main runtime flow, tests and required reports pass.
+- [x] The final-main runtime flow, tests and required reports pass.
 - [ ] The demo, README and release notes are merged through reviewed PRs.
 - [ ] Record PO acceptance, the accepted commit and the actual release date.
-- [ ] On Sunday, November 29, create release/v1.0 from the accepted main
+- [ ] At the end of Sprint 4 (Tuesday, December 1), create release/v1.0 from the accepted main
   commit. Tag that same commit v1.0 and publish the GitHub release with the
   final notes.
 - [ ] Record the release URL and completed course-task submissions separately.

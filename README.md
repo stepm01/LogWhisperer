@@ -80,16 +80,22 @@ We follow Scrum, as taught in CSE 115A:
 - **Every change goes through a reviewed pull request.** The PR template holds our Definition of Done.
 - **Team rules:** `docs/working-agreements.md` (being written in Sprint 1, see #13).
 
-## Roadmap (draft, to be confirmed in planning poker)
+## Roadmap and release
 
-| Sprint | Goal | Stories |
-|---|---|---|
-| 1 | Upload, browse and filter logs, plus project setup | #1, #2, setup #11–#17 |
-| 2 | Flag unusual logs and answer plain-English questions | #3, #4 |
-| 3 | Charts over time, accuracy reporting, root-cause summaries | #5, #6, #7 |
-| 4 | Second log format, custom charts, fine-tuned model | #8, #9, #10 |
+| Sprint | Goal | Stories | Outcome |
+|---|---|---|---|
+| 1 | Upload, browse and filter logs, plus project setup | #1, #2 | Accepted |
+| 2 | Flag unusual logs and answer plain-English questions | #3, #4 | Groundwork; stories finished in Sprint 3 |
+| 3 | Finish detection and answers, then the timeline | #3, #4, #5, #6, #7 | #3 and #4 accepted; #5–#7 finished in Sprint 4 |
+| 4 | Second log format, custom charts, fine-tuned model; release | #5–#10 | #5–#8 accepted; #9 and #10 in progress |
 
-Sprint 4 is the current sprint and ends with the release on November 29, 2026. Its kickoff guide, with the plan and starter prompts, is in [docs/sprint-4-kickoff.md](docs/sprint-4-kickoff.md). If time runs short, Story #10 is cut first, then Story #9.
+**v1.0 is planned for the end of Sprint 4 (Tuesday, December 1, 2026); it is not published yet.** Release documents:
+
+- [Release summary](docs/release-summary.md): stories and acceptance criteria, known problems, product backlog
+- [Release notes](docs/release-notes.md) and [release plan](docs/release-plan.md)
+- [User guide](docs/user-guide.md) and [demo script](docs/demo.md)
+- [Test plan](docs/test-plan.md) and [test report](docs/test-report.md)
+- Sprint plans and reports: [1](docs/sprints/sprint-1.md), [2](docs/sprints/sprint-2.md), [3](docs/sprints/sprint-3.md), [4](docs/sprints/sprint-4.md); [working agreements](docs/working-agreements.md) (Definition of Done, code style)
 
 **Out of scope for this release:** live streaming logs, user accounts, alerting.
 
@@ -140,6 +146,8 @@ docker compose build        # rebuild after changing a dependency
 ```
 
 **After adding a dependency** to `backend/requirements.txt` or `frontend/package.json`, run `docker compose build` — dependencies are installed into the image, not the bind mount.
+
+**Frontend exits with "Cannot find package" after pulling?** The `frontend-node-modules` volume keeps the dependencies from when it was first created, even after a rebuild. Refresh it with `docker compose run --rm --no-deps frontend npm ci`, then `docker compose up -d frontend`.
 
 **Ports 5173, 8000 or 9200 already in use?** Stop whatever is holding them, or change the host side of the mapping in `docker-compose.yml` (the `"127.0.0.1:8000:8000"` form is `host:container`, so edit the first number only).
 
