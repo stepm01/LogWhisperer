@@ -179,6 +179,17 @@ docker compose up        # or `docker compose up -d --force-recreate backend` if
 
 `LLM_MODEL` is optional; leave it empty for the default (`claude-haiku-5-5`). Without a key, everything except asking a question works. Never commit `.env` or paste a key into code or chat.
 
+### Ask with our fine-tuned model (optional)
+
+The question box has a **Query model** selector: the API model (default) or our own fine-tuned model (Story 10). Our model writes only the search query; the API model still words the answer. It runs on your machine, outside Docker, so it can use the Mac's GPU:
+
+```bash
+pip install -r training/requirements-serve.txt   # torch, transformers, peft
+python training/serve_query_model.py --host 0.0.0.0   # reads HF_TOKEN from .env the first time
+```
+
+The first start downloads about 3 GB. When it prints `Serving ... on http://0.0.0.0:8001/v1`, choose **Our fine-tuned model** in the question box. If it isn't running, asking with it says the language model is unavailable and offers to switch back.
+
 ### Running without Docker
 
 The services still run directly if you prefer:
