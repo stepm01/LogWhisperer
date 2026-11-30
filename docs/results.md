@@ -7,7 +7,7 @@ The summary of every training run worth keeping. Full details live in Weights & 
 | Task | Run | Split | Test score | Chosen because |
 |---|---|---|---|---|
 | Anomaly detection | spike17-unseen-vector, spike17-unseen-vector-v2 | hdfs_v1, hdfs_v2 | F1 0.990 / 0.978 | Best test F1 on both splits; the DeepLog-style LSTM scores lower (0.897 / 0.840) |
-| Question answering | eval-questions_v2-claude-haiku-5-5-2026-11-20 | questions_v2 | 61/65 (93.8%) | The app's configured model (`LLM_MODEL`); 30/30 on questions_v1, above Story 4's target of 28 |
+| Question answering | eval-questions_v2-claude-haiku-5-5-2026-11-29 | questions_v2 | 64/65 (98.5%) | The app's configured model (`LLM_MODEL`); 30/30 on questions_v1, above Story 4's target of 28 |
 
 ## Anomaly detection runs
 
@@ -50,6 +50,30 @@ Score: accuracy on the evaluation questions (see #6).
 | 2026-11-19 | eval-questions_v1-claude-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | First live run of the 30 questions, before US-4-T-8: 10 answers rejected for lacking a supporting line, 1 scorer miss | 19/30 (63%) | 4.5 s | $0.086 | — | — |
 | 2026-11-19 | eval-questions_v1-claude-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | US-4-T-8: answer step cites lines that show aggregation results; scorer citation fix | 30/30 (100%) | 3.8 s | $0.080 | — | — |
 | 2026-11-20 | eval-questions_v2-claude-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | Sprint 4 run on the 65-question set (after US-4-T-8) | 61/65 (94%) | 4.0 s | $0.089 | — | — |
+| 2026-11-29 | eval-questions_v2-claude-haiku-5-5 | @stepm01 | `claude-haiku-5-5` | End-of-Sprint-4 run on the 65-question set through `/api/ask` (#154); also the API side of the model comparison | 64/65 (98%) | 4.9 s | $0.089 | — | — |
+
+## Our model vs the API model
+
+| Model | Details file | Accuracy | count | list | time | yes_no | Avg. time per answer | Cost per 100 questions |
+|---|---|---|---|---|---|---|---|---|
+| API model (`claude-haiku-5-5`) | `eval-questions_v2-claude-haiku-5-5-2026-11-29.json` | 64/65 (98%) | 25/26 | 18/18 | 12/12 | 9/9 | 4.9 s | $0.089 |
+| Our model (`query-lora-qwen25-coder-1p5b-v1`) | `eval-questions_v2-query-lora-qwen25-coder-1p5b-v1-2026-11-29.json` | 33/65 (51%) | 19/26 | 10/18 | 0/12 | 4/9 | 8.8 s | $0.028 |
+
+How cost per 100 questions was computed:
+
+- API model cost: from the run's token counts and PRICES in eval/run.py.
+- Our model cost: $0 for the GPU (our model ran on the team's own M1 MacBook; the free Colab/Kaggle T4 also costs $0), plus the answer sentences, which the API model still writes: 30 of 65 answers needed that step, at about $0.00060 each (the API run's average cost per answered question, $0.00095, minus its query step, $0.00035, measured on the 7 exact-zero answers that need no answer step).
+
+Both runs used the same 65 questions (`questions_v2`), the same uploaded `hdfs_demo.log` and the same backend (#192) on 2026-11-29. Our model wrote only the query; the API model wrote the answer sentences in both runs. Our model ran on an M1 MacBook (MPS) through `training/serve_query_model.py`, one question at a time.
+
+**Where our model falls short.** It was trained on 128 pairs from 30 templates, and every one of its 32 validation pairs reused a training template, so its 32/32 validation score (#182) only showed it handles rewordings. This set asks things those templates never covered:
+
+- **Time questions: 0/12.** No training pair asked "when", so it has never written that kind of query. It either says the question is outside the file (6 answers) or replies with text that isn't a query (11 answers across all types).
+- **Wrong filters (6 answers):** confident "There are 0 matching log lines." where the right filter would match.
+- **Safety held:** 1 query used an aggregation the guard doesn't allow and was rejected, not run. No unsafe query ran.
+- On the 30 v1 questions it scored 19/30, against 30/30 for the API model.
+
+**Recommendation (for the team to decide in #154):** keep the API model as the default. Our model is free to run and about 3x cheaper per 100 questions, but it gets half the questions right (51% against 98%) and is slower on a laptop (8.8 s against 4.9 s per answer). It would need training pairs for times, yes/no and lists before it could replace the API model; offer it as the optional "Our fine-tuned model" choice only.
 
 ## GPU spending
 
