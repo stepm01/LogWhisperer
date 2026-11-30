@@ -100,9 +100,10 @@ The 3,091 flagged nodes match the v2 result recorded in [results.md](results.md)
 | HDFS detector `lookup-rule` | hdfs_v2 test (chronological) | P 0.956, R 1.000, F1 0.978 |
 | BGL detector rule v2 | bgl_v1 test (chronological) | P 0.829, R 0.574, F1 0.678 (v1: F1 0.107) |
 | Question answering, `claude-haiku-5-5` | questions_v1 (30) | 30/30 |
-| Question answering, `claude-haiku-5-5` | questions_v2 (65) | 61/65 (93.8%) |
+| Question answering, `claude-haiku-5-5` | questions_v2 (65) | 61/65 (93.8%) on Nov 20; 64/65 (98.5%) on Nov 29 through `/api/ask` (#193) |
 | Root-cause summaries, hand check | 10 flagged HDFS blocks | 6 of 7 summaries correct, 1 partly correct; 3 "insufficient evidence"; every citation is a real line |
-| Fine-tuned query model (Story 10, not shipped) | 32 validation pairs | 32/32 valid, safe and correct; not yet run on the 65 questions |
+| Fine-tuned query model (Story 10) | 32 validation pairs | 32/32 valid, safe and correct |
+| Fine-tuned query model (Story 10), through `/api/ask` | questions_v2 (65), Nov 29 (#193) | 33/65 (51%): counts 19/26, lists 10/18, times 0/12, yes/no 4/9; no unsafe query ran |
 
 ## 6. Defects found during release testing
 

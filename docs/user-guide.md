@@ -71,11 +71,13 @@ If nothing matches, the answer is "I don't know." instead of a guess. A confirme
 
 Asking needs a Claude API key on the server. Without one you'll see "The language model is unavailable." Everything else still works.
 
+**Query model.** The question box has a **Query model** selector. The API model is the default. **Our fine-tuned model** is a small model we trained to write the search query; the API model still words the answer. It only works while its server runs on the same machine (see the [README](../README.md#ask-with-our-fine-tuned-model-optional)), and it answers about half of our evaluation questions correctly, so use it to compare, not for real incidents.
+
 ## 6. Check accuracy
 
 Open **Accuracy** in the header to see the latest evaluation report:
 
-- **Question answering:** the share of evaluation questions answered correctly (currently 61 of 65), broken down by answer type.
+- **Question answering:** the share of evaluation questions answered correctly (currently 64 of 65), broken down by answer type.
 - **Anomaly detector:** precision, recall and F1 on held-out test splits.
 
 ## Tips

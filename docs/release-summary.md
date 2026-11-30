@@ -1,6 +1,6 @@
 # Release summary: LogWhisperer v1.0
 
-November 29, 2026. Checked on `main` at `d0e9cb7`. Stories 1–4 were accepted in earlier sprints, and Stories 5–8 were accepted by the Product Owner on November 29. Stories 9 and 10 are in progress until Sprint 4 ends on Tuesday, December 1. v1.0 is not published yet.
+November 30, 2026. Stories 1–8 checked on `main` at `d0e9cb7`. Stories 1–4 were accepted in earlier sprints, Stories 5–8 by the Product Owner on November 29, and Story 10 on November 30 after #182 and #192 merged (`main` at `e990041`). Story 9 is in progress until Sprint 4 ends on Tuesday, December 1. v1.0 is not published yet.
 
 Related: [release plan](release-plan.md) · [release notes](release-notes.md) · [test report](test-report.md) · [user guide](user-guide.md) · [results](results.md)
 
@@ -50,7 +50,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 
 | Criterion | | Evidence |
 |---|---|---|
-| Answers counting and listing questions on the HDFS sample | ✅ | 30/30 on questions_v1, 61/65 on questions_v2 |
+| Answers counting and listing questions on the HDFS sample | ✅ | 30/30 on questions_v1, 64/65 on questions_v2 |
 | Shows the log lines the answer came from | ✅ | Up to 20 cited evidence lines |
 | Shows the search query that was generated | ✅ | "Show query" |
 | Says "I don't know" instead of guessing when nothing matches | ✅ | `no_match` → "I don't know." |
@@ -76,7 +76,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | An evaluation set of at least 65 questions with verified answers is in the repo | ✅ | `eval/questions_v2.jsonl` (65) |
 | One command runs the evaluation and prints accuracy | ✅ | `python -m eval.run`, then `python -m eval.report` |
 | Detector F1 is reported next to question-answering accuracy | ✅ | Report and Accuracy page |
-| Results are updated at the end of every sprint | ✅ | Sprint 3 and Sprint 4 runs in [results](results.md); the Sprint 4 report is from November 21 |
+| Results are updated at the end of every sprint | ✅ | Sprint 3 and Sprint 4 runs in [results](results.md); the latest report is from the November 29 run (64/65) |
 
 ### Story 7: Get a root-cause summary for an anomaly (5 pts, Should): accepted November 29
 
@@ -108,13 +108,15 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | I can pick the time bucket size | ◐ | Built in #186, waiting for review; not on the tested candidate |
 | My choices persist while I use the app | ❌ | Assigned for the rest of Sprint 4 (#149) |
 
-### Story 10: Use our fine-tuned model and compare it (8 pts, Could): in progress, not shipped yet
+### Story 10: Use our fine-tuned model and compare it (8 pts, Could): accepted November 30
 
-| Criterion | | Status |
+*As a team lead evaluating the tool, I want to switch question answering to our own fine-tuned model and compare it with the API model, so that we know whether a small model can replace the paid API.*
+
+| Criterion | | Evidence |
 |---|---|---|
-| A small open model is fine-tuned on question-to-query pairs | ◐ | Done in #181 / #182 (32/32 on validation, $0 GPU), waiting for review |
-| The UI has a toggle between the API model and our model | ◐ | Selector merged (#187); serving our model through `/api/ask` in review (#192) |
-| A comparison table on the evaluation set shows accuracy, speed and cost for both | ◐ | Tool merged (#168); the 65-question run of both models is in progress (#154) |
+| A small open model is fine-tuned on question-to-query pairs | ✅ | Qwen2.5-Coder-1.5B + LoRA on the training pairs from #150 (#182, $0 on a free GPU; 32/32 on validation) |
+| The UI has a toggle between the API model and our model | ✅ | **Query model** selector (#187); `/api/ask` answers with our model when it's chosen (#192). Our model runs locally with `training/serve_query_model.py` |
+| A comparison table on the evaluation set shows accuracy, speed and cost for both | ✅ | 65 questions ([results](results.md#our-model-vs-the-api-model), #193): API 64/65, 4.9 s, $0.089 per 100; ours 33/65, 8.8 s, $0.028 per 100 |
 
 ## Known bugs and problems
 
@@ -126,18 +128,18 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | 4 | **Accuracy page shows only the HDFS detector splits.** The BGL scores are in `docs/results.md` but not in the report. | BGL accuracy isn't visible in the app | Backlog: add `bgl_v1` to `eval.report` |
 | 5 | **Timeline markers on `main`:** numbered diamonds overlap when many buckets have flags, and the legend says "Flagged blocks" on BGL files. | Cluttered chart | Fixed in #186 (flag strip, "Flagged nodes"), waiting for review |
 | 6 | **"Only lines in flagged blocks"** works for at most 200 blocks; `bgl_demo.log` has 3,091 flagged nodes, so the toggle is unavailable there. | Can't show all flagged BGL lines at once | Choose one node in Unusual nodes |
-| 7 | **4 of 65 evaluation questions are answered wrong** (counts 24/26, times 11/12, yes/no 8/9). | Some answers are wrong | Cited lines and the query are always shown, so answers can be checked |
+| 7 | **1 of 65 evaluation questions is answered wrong** in the latest run (a count question: counts 25/26). | Some answers are wrong | Cited lines and the query are always shown, so answers can be checked |
 | 8 | **One of 7 hand-checked summaries** attributed a deleted replica to a node its cited lines don't name. | A summary claim can overreach | Citations are shown; check the cited lines |
 | 9 | **Docker: stale frontend dependencies.** After `frontend/package.json` changes, the `frontend-node-modules` volume keeps old packages and Vite fails with "Cannot find package 'vitest'". | Frontend container exits after an update | `docker compose run --rm --no-deps frontend npm ci`, then `docker compose up -d frontend` (in the README) |
 | 10 | **Old uploads** made before event IDs or block timestamps existed don't have them. | Missing markers for old files | Re-upload the file |
+| 11 | **Our fine-tuned model answers 33 of 65 questions correctly**, and none of the 12 "when" questions, because its training pairs had none. It also needs its own server running (`training/serve_query_model.py`). | Wrong or "I don't know" answers when it's chosen | The API model stays the default; the selector switches back. Retraining with time and yes/no pairs is backlog |
 
 ## Product backlog after v1.0
 
 | Item | Source | Priority |
 |---|---|---|
-| Serve our fine-tuned model in the backend (#152), model toggle (#153 / #187), comparison on the evaluation set (#154) | Story 10 | Could |
-| Anything from Stories 9 and 10 that isn't finished and accepted by December 1: group by (#147), saved chart choices (#149), chart settings (#186), our model (#181, #182, #192), the comparison (#154) | Stories 9, 10 | Could |
-| Show only a block's lines in the log table (#126) | Story 3 follow-up | Could |
+| Anything from Story 9 that isn't finished and accepted by December 1: group by (#147 / #195), chart settings (#148 / #186), saved chart choices (#149) | Story 9 | Could |
+| Retrain our model with time and yes/no questions to close the gap with the API model (33/65 vs 64/65) | Known problem 11 | Could |
 | Fix the BGL end-of-minute time filter | Known problem 1 | Should |
 | Raise BGL recall: train on more recent data or add a sequence model | Known problem 2 | Should |
 | Show BGL detector scores on the Accuracy page | Known problem 4 | Could |

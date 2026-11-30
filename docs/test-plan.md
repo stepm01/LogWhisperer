@@ -60,7 +60,7 @@ Datasets and model files are never committed; scripts recreate them (`scripts/RE
 | 1 Upload and browse | `test_parsing.py`, `test_upload.py`, `test_indexing.py`, `LogTable.test.tsx` | Upload timing |
 | 2 Filter | `test_logs.py`, `test_queries.py`, `LogsPage.test.tsx` | End-to-end combined filter |
 | 3 Flagged sequences | `test_events.py`, `test_anomaly_model.py`, `test_anomaly_scoring.py`, `test_anomaly_storage.py`, `test_anomalies.py`, `LogsPage.test.tsx` | Model F1 on hdfs_v1/v2 |
-| 4 Ask | `test_query_agent.py`, `test_query_guard.py`, `test_answer_agent.py`, `test_retrieval.py`, `test_ask.py`, `test_ask_integration.py`, `eval/tests/` | 30/30 and 61/65 evaluation |
+| 4 Ask | `test_query_agent.py`, `test_query_guard.py`, `test_answer_agent.py`, `test_retrieval.py`, `test_ask.py`, `test_ask_integration.py`, `eval/tests/` | 30/30 and 64/65 evaluation |
 | 5 Timeline | `test_histogram.py`, `test_histogram_flagged.py`, `test_anomaly_timestamps.py`, `test_timeline.py`, `TimelineChart.test.tsx`, `LogTimeline.test.tsx`, `TimelineSelection.test.tsx`, `timelineRange.test.ts`, `LogsPage.range.test.tsx` | Drag to filter on the demo file |
 | 6 Accuracy | `eval/tests/test_report.py`, `test_run.py`, `test_scoring.py`, `test_accuracy_api.py`, `AccuracyPage.test.tsx` | Report on the 65 questions |
 | 7 Summaries | `test_summary.py`, `test_summary_api.py`, `test_summary_storage.py`, Explain tests in `LogsPage.test.tsx` | Hand check of 10 blocks (#111) |
