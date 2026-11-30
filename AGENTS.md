@@ -332,7 +332,7 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
   value must match `blk_-?\d+` or
   `bgl_node_[A-Z0-9][A-Z0-9:_-]{0,63}`)
 
-**`GET /api/logs/histogram`**: lines and flagged blocks per time bucket for one file (US-5-T-1, US-5-T-6)
+**`GET /api/logs/histogram`**: lines and flagged blocks per time bucket for one file (US-5-T-1, US-5-T-6, US-9-T-1)
 
 Takes `file_id` (required), the same optional `q`, `level`, `start`, `end` and `block_id` filters as `GET /api/logs` with the same meaning, and an optional `interval`: one of `1m`, `5m`, `15m`, `1h`, `6h`, `1d`. Without `interval`, the server picks the smallest one that gives at most 200 buckets between the first and last matching line.
 
@@ -342,12 +342,22 @@ Takes `file_id` (required), the same optional `q`, `level`, `start`, `end` and `
                      "levels": { "INFO": 790, "WARN": 22 }, "flagged": 3 } ] }
 ```
 
+- `group_by` (US-9-T-1, #147) is optional: `level` (the default), `component` or `event_id`. Without it, or with `level`, the response is exactly as above. With `component` or `event_id` the response also has a top-level `"group_by"`, and each bucket has `groups` instead of `levels`:
+
+  ```json
+  200 { "interval": "15m", "group_by": "component",
+        "buckets": [ { "start": "2008-11-09T20:30:00", "total": 812, "flagged": 3,
+                       "groups": { "dfs.DataNode": 700, "dfs.FSNamesystem": 100, "other": 12 } } ] }
+  ```
+
+  The groups listed are the 10 values with the most lines in the whole range that matches the filters (ties: the smaller value first), the same 10 in every bucket, without the groups that have no lines in that bucket. `other` is `total` minus the listed groups, so it also holds lines with no value for the field (for example lines with no `event_id`), and it is left out when 0. The groups of a bucket always add up to its `total`. `start`, `total`, `flagged`, the filters and the interval work as above. With no matching lines the response is `"buckets": []` with the requested `group_by`.
 - Buckets are sorted by `start` (UTC, aligned to the interval) and include empty buckets between the first and last matching line (`"total": 0, "levels": {}`). `total` is the sum of `levels`.
 - Lines without a timestamp (unparsed lines) aren't counted.
 - `flagged` (US-5-T-6, #143) is the number of flagged blocks of the file (see the `anomalies` index) whose `first_timestamp` falls in the bucket. It is always a non-negative integer, `0` when none started there, and it is only added to the buckets above: no bucket is added or extended for anomalies. Only `start`, `end` and `interval` affect it. `q`, `level` and `block_id` filter lines, not blocks, so a bucket with `"total": 0` can have `flagged` above 0. Blocks without a `first_timestamp` (stored before US-5-T-2, or with no timestamped line) aren't counted; re-upload the file. A missing `anomalies` index gives `flagged: 0` in every bucket.
 - No matching lines (including an unknown `file_id`) returns `200` with `"buckets": []` and the requested interval, or `"1m"`; flagged blocks are not shown then.
+- `400 {"detail": "group_by must be one of level, component, event_id."}` for any other value (case-sensitive, and an empty value too); no search runs.
 - `400 {"detail": "interval must be one of 1m, 5m, 15m, 1h, 6h, 1d."}`; the same `start`, `end` and `block_id` errors as `GET /api/logs`.
-- Search failures (lines or anomalies), partial or timed-out results, and buckets whose level counts don't add up to their line count use `500 {"detail": "Internal Server Error"}`, never a partial or empty histogram.
+- Search failures (lines or anomalies), partial or timed-out results, a top-groups result that isn't exact, and buckets whose level counts don't add up to their line count use `500 {"detail": "Internal Server Error"}`, never a partial or empty histogram.
 
 **`GET /api/anomalies`** (#63)
 
