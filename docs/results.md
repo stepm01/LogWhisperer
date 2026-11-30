@@ -77,7 +77,7 @@ Both runs used the same 65 questions (`questions_v2`), the same uploaded `hdfs_d
 
 ## GPU spending
 
-Budget cap: [agree before Sprint 4]
+Budget cap: **$0 for GPUs** (fine-tuning runs on Kaggle or Colab's free GPUs) and **$5 for API calls** (generating extra training pairs), agreed by the Product Owner on 2026-11-23 in [#137](https://github.com/stepm01/LogWhisperer/issues/137). Record every run here, including free ones.
 
 | Date | Who | Service | Hours | Cost |
 |---|---|---|---|---|
