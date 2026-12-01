@@ -83,6 +83,17 @@ handoff check before #99 can be considered complete.
 2. Only explicitly positive flagged counts produce diamond markers and count
    labels at their bucket times, including an empty line bucket; zero produces
    no marker and missing counts display `Anomaly markers unavailable`.
+
+   **Note added on 2026-11-30, after this task merged.** With US-9-T-2 (#186),
+   a chart too crowded for each bucket's diamond and count, such as the 155
+   buckets of `hdfs_demo.log` at 15 minutes, shows the same positive buckets
+   as cells in a flagged strip, without count labels. Each cell still names
+   its count for screen readers and on hover, and the count stays in the bucket
+   details (criterion 3). Charts with room keep the diamonds and counts above.
+   Zero still produces no marker, and missing counts still display
+   `Anomaly markers unavailable`. Austin asked for this note in the #186
+   review; the criterion above, its test and the `US-5-T-3-base` and
+   `US-5-T-3-done` tags are unchanged.
 3. A user can inspect every bucket by keyboard focus or pointer hover and see
    the same UTC time, total, WARN, ERROR and available flagged count. Series
    and anomaly labels distinguish the values without relying on color alone.
