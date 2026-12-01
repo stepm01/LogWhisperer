@@ -3,11 +3,15 @@ import type { HistogramBucket, HistogramResponse } from '../api'
 import { chartSeries, levelsInFile, unitNoun, type Series, type UnitKind } from '../levels'
 import { overlappingBuckets, rangeForBuckets, utcTime, type TimelineRange } from '../timelineRange'
 import { useTimelineSelection } from './useTimelineSelection'
+import TimelineBars from './TimelineBars'
 
 const HEIGHT = 260
 const LEFT = 52
 const TOP = 48
 const BOTTOM = HEIGHT - 44
+// The flagged-blocks strip (US-9-T-2): one cell per bucket above the plot.
+const STRIP_Y = 26
+const STRIP_HEIGHT = 12
 
 
 /** The API's zone-less timestamps are UTC, not the browser's local time. */
@@ -31,10 +35,12 @@ function bucketDetails(bucket: HistogramBucket, series: Series[], unit: UnitKind
 }
 
 /** Presentational SVG: positions and counts come exclusively from histogram buckets. */
-function TimelineChart({ data, range, onSelectRange, levels = [], unit = 'unknown' }: {
+function TimelineChart({ data, range, onSelectRange, kind = 'line', levels = [], unit = 'unknown' }: {
   data: HistogramResponse
   range?: TimelineRange
   onSelectRange?: (range: TimelineRange) => void
+  /** Lines (default) or bars (US-9-T-2); both use the same scales. */
+  kind?: 'line' | 'bar'
   /** The levels this file has (#146); empty keeps the HDFS pair. */
   levels?: string[]
   unit?: UnitKind
@@ -82,6 +88,14 @@ function TimelineChart({ data, range, onSelectRange, levels = [], unit = 'unknow
   const bandLeft = low === 0 ? LEFT : (x(buckets[low - 1]) + x(buckets[low])) / 2
   const bandRight = high === buckets.length - 1 ? right : (x(buckets[high]) + x(buckets[high + 1])) / 2
   const previewRange = selection.preview ? rangeForBuckets(data, ...selection.preview) : null
+  const slot = (right - LEFT) / Math.max(1, buckets.length)
+  const cell = Math.max(2, Math.min(slot * 0.9, 24))
+  const cellLeft = (bucket: HistogramBucket) => Math.min(Math.max(x(bucket), LEFT + cell / 2), right - cell / 2) - cell / 2
+  const mostFlagged = Math.max(1, ...buckets.map((bucket) => bucket.flagged ?? 0))
+  // US-5-T-3 AC2's numbered diamonds whenever each bucket has room for its
+  // diamond and count; only crowded charts fall back to the strip (US-9-T-2).
+  const diamonds = slot >= 14 + 8 * String(mostFlagged).length
+  const flagNoun = (count: number) => `flagged ${count === 1 ? noun : `${noun}s`}`
 
   return (
     <>
@@ -89,18 +103,22 @@ function TimelineChart({ data, range, onSelectRange, levels = [], unit = 'unknow
         {series.map((one) => (
           <li key={one.key}>
             <svg width="28" height="12" aria-hidden="true">
-              <line x1="0" x2="28" y1="6" y2="6" className={one.className} strokeWidth="2" strokeDasharray={one.dash} />
+              {kind === 'bar'
+                ? <rect x="8" y="0" width="12" height="12" rx="2" className={`timeline-bars ${one.className}`} />
+                : <line x1="0" x2="28" y1="6" y2="6" className={one.className} strokeWidth="2" strokeDasharray={one.dash} />}
             </svg>
             {one.label}
           </li>
         ))}
-        <li><span className="timeline-flag" aria-hidden="true">◆</span> Flagged blocks</li>
+        {diamonds
+          ? <li><span className="timeline-flag" aria-hidden="true">◆</span> Flagged {noun}s</li>
+          : <li><span className="timeline-flag-swatch" aria-hidden="true" /> Flagged {noun}s (darker = more)</li>}
       </ul>
       {missingFlags && <p className="timeline-note">Anomaly markers unavailable — counts are missing for some time buckets.</p>}
       {onSelectRange && <p id={`${id}-instructions`} className="timeline-note">Drag across the plot to filter whole time buckets. Keyboard: Left/Right or Home/End to move, Enter or Space to start and apply a range, Escape to cancel.</p>}
       <svg ref={chart} className={`timeline-chart${onSelectRange ? ' timeline-selectable' : ''}`} viewBox={`0 0 ${width} ${HEIGHT}`} role="group" aria-labelledby={`${id}-title ${id}-description`} aria-describedby={onSelectRange ? `${id}-instructions` : undefined} tabIndex={onSelectRange ? 0 : undefined} {...selection.handlers}>
         <title id={`${id}-title`}>Log activity over time</title>
-        <desc id={`${id}-description`}>Lines per bucket, starting at zero. Solid: total; dashed: WARN; dotted: ERROR. Diamonds label flagged block counts. Focus a time bucket for its values. All times are UTC.</desc>
+        <desc id={`${id}-description`}>Counts per bucket, starting at zero, drawn as {kind === 'bar' ? `bars, side by side: ${series.map((one) => one.label).join(', ')}` : `lines: ${series.map((one) => one.label).join(', ')}`}. {diamonds ? `Diamonds label flagged ${noun} counts.` : `Amber cells above the plot mark buckets with flagged ${noun}s; darker means more.`} Focus a time bucket for its values. All times are UTC.</desc>
         {[0, maximum / 2, maximum].map((value) => (
           <g key={value} className="timeline-axis">
             <line x1={LEFT} x2={right} y1={y(value)} y2={y(value)} />
@@ -109,7 +127,8 @@ function TimelineChart({ data, range, onSelectRange, levels = [], unit = 'unknow
         ))}
         <text className="timeline-axis-label" x={LEFT} y="18">Lines / bucket</text>
         {highlighted && <rect className={`timeline-selection${selection.preview ? ' timeline-preview' : ''}`} aria-label={selection.preview ? 'Range preview' : 'Applied time range'} x={bandLeft} y={TOP} width={bandRight - bandLeft} height={BOTTOM - TOP} />}
-        {series.map((one) => (
+        {kind === 'bar' && <TimelineBars buckets={buckets} series={series} x={x} y={y} slot={slot} left={LEFT} right={right} />}
+        {kind === 'line' && series.map((one) => (
           <g key={one.key} className={one.className} fill="none" strokeWidth="2" strokeDasharray={one.dash}>
             <polyline aria-label={`${one.label} lines`} points={buckets.map((bucket) => `${x(bucket)},${y(one.key === 'total' ? bucket.total : bucket.levels[one.key] ?? 0)}`).join(' ')} />
             {buckets.length === 1 && <circle cx={x(buckets[0])} cy={y(one.key === 'total' ? buckets[0].total : buckets[0].levels[one.key] ?? 0)} r="3" />}
@@ -117,13 +136,20 @@ function TimelineChart({ data, range, onSelectRange, levels = [], unit = 'unknow
         ))}
         {buckets.map((bucket) => (
           <g key={bucket.start}>
-            {bucket.flagged !== undefined && bucket.flagged > 0 && (
-              <g className="timeline-flag" aria-label={`${bucket.flagged} flagged ${bucket.flagged === 1 ? noun : `${noun}s`} at ${utcLabel(bucket.start)}`}>
-                <title>{`${bucket.flagged} flagged ${bucket.flagged === 1 ? noun : `${noun}s`}`}</title>
+            {bucket.flagged !== undefined && bucket.flagged > 0 && (diamonds ? (
+              <g className="timeline-flag" aria-label={`${bucket.flagged} ${flagNoun(bucket.flagged)} at ${utcLabel(bucket.start)}`}>
+                <title>{`${bucket.flagged} ${flagNoun(bucket.flagged)}`}</title>
                 <path d={`M ${x(bucket)} 27 l 5 6 l -5 6 l -5 -6 Z`} />
                 <text x={x(bucket) + (x(bucket) > right - 30 ? -9 : 9)} y="37" textAnchor={x(bucket) > right - 30 ? 'end' : 'start'}>{bucket.flagged}</text>
               </g>
-            )}
+            ) : (
+              <rect
+                className="timeline-flag"
+                aria-label={`${bucket.flagged} ${flagNoun(bucket.flagged)} at ${utcLabel(bucket.start)}`}
+                x={cellLeft(bucket)} y={STRIP_Y} width={cell} height={STRIP_HEIGHT} rx="2"
+                opacity={0.3 + 0.7 * bucket.flagged / mostFlagged}
+              ><title>{`${bucket.flagged} ${flagNoun(bucket.flagged)}`}</title></rect>
+            ))}
             <circle
               className="timeline-hit"
               cx={x(bucket)} cy={y(bucket.total)} r="6"
