@@ -178,8 +178,13 @@ Story 10: #150 #151 #152 #153 #154
 Release:  #155
 ```
 
-That is 22 issues. Story 9 (#147, #148, #149) has no owner yet and is not in
-scope; if planning assigns it, add it and note the #137 decision.
+That is 22 issues. Two more were added during the sprint: #161 (US-4-T-8) on
+2026-11-20 and #184 (Task 8.6) on 2026-11-25, making 24.
+
+Story 9 (#147, #148, #149) had no owner at planning and the rows up to
+2026-11-29 exclude it. It gained owners during the sprint (#147 Gantamir, #148
+Stepan, #149 Austin), so the 2026-11-30 row adds all three and the scope
+becomes 27. #149 is the only one of them still open.
 
 An issue counts as completed when it is closed as completed after its PR is
 merged. Closing it as not planned changes the scope instead. If a completed
