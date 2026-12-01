@@ -8,10 +8,18 @@ LogWhisperer is a web app that reads system logs, spots what went wrong, and ans
 
 ## Where we are now: Sprint 4
 
-**Sprint goal:** ship the release (#155) by Sunday, November 29, with BGL logs
-working end to end (Story #8), and finish the Sprint 3 work carried over
-(Stories #5, #6 and #7). Story #10 (our fine-tuned model) is next. If we run
-short, cut Story #10 first, then Story #9 (`docs/decisions.md` §1).
+**Sprint goal:** ship the release (#155) with BGL logs working end to end
+(Story #8) and the Sprint 3 carry-over finished (Stories #5, #6 and #7).
+
+**Where that stands on 2026-11-30:** Stories #5, #6, #7 and #8 were accepted on
+2026-11-29, and Story #10 (our fine-tuned model) on 2026-11-30. The release
+slipped from Sunday 2026-11-29 to **Tuesday 2026-12-01**
+([docs/release-plan.md](docs/release-plan.md)); v1.0 is not published yet.
+**Story #9 (custom charts) is the only story still open**, with #147 and #148
+merged and **#149 (keep chart choices while using the app, Austin)** the one
+remaining task. The Sprint 4 planning (#137) and Scrum (#138) issues close
+after the sprint review and retrospective on Tuesday 2026-12-01. Nothing is
+left to cut.
 
 Stanley is Scrum Master. Planning and decisions are in
 [#137](https://github.com/stepm01/LogWhisperer/issues/137). Read
@@ -22,11 +30,11 @@ for stand-ups and the burnup. Estimates are planning allowances, not time spent.
 
 | Person | GitHub | Sprint 4 work, in order |
 |---|---|---|
-| Gantamir | @Gantaaa | #143 flagged count per bucket → #139 BGL data → #115 LLM settings → #114 eval/scripts CI → #145 score BGL uploads → #152 serve our model |
-| Austin | @austinlien | #99 timeline chart → #100 drag to filter → #142 BGL event matching → #153 model toggle → #155 release |
-| Andre | @Andre-831 | #140 BGL spike → #141 BGL parser → #126 a block's lines → #109 Explain this block → #101 timeline tests |
-| Stanley (Scrum Master) | @stanleys12 | #137 planning, #138 Scrum → #150 training pairs → #146 BGL screens → #154 model comparison |
-| Stepan (Product Owner) | @stepm01 | #105 accuracy page → #144 BGL detector → #151 fine-tune |
+| Gantamir | @Gantaaa | all done: #143, #139, #115, #114, #145, #152, and #147 from Story 9 |
+| Austin | @austinlien | done: #99, #100, #142, #153, #155. **Left: #149** (Story 9) |
+| Andre | @Andre-831 | all done: #140, #141, #126, #109, #101 |
+| Stanley (Scrum Master) | @stanleys12 | done: #150, #146, #154. **Left: #137 and #138**, which close after the review and retrospective |
+| Stepan (Product Owner) | @stepm01 | all done: #105, #144, #151, and #148 from Story 9 |
 
 **Issue names** follow one pattern: `Sprint N · Type – Title`.
 
@@ -35,10 +43,10 @@ for stand-ups and the burnup. Estimates are planning allowances, not time spent.
 - **Setup N** / **Setup N.M**: project infrastructure (Setup 1.2 is part of Setup 1)
 - **Spike N**: time-boxed research
 
-Work only on the allocation above. Story #9 (#147–#149) has no owner until
-planning decides; #111 and #112 are outside Sprint 4. Don't wait on a teammate's
-merge: build against the agreed contract with a mock, a fake or Loghub's
-`BGL_2k` sample, as the plan describes. Keep parent stories open until their
+Work only on the allocation above. Story #9 (#147–#149) was unowned at planning
+and has owners now: #147 Gantamir, #148 Stepan, #149 Austin. #111 and #112 are
+outside Sprint 4. Don't wait on a teammate's merge: build against the agreed
+contract with a mock, a fake or Loghub's `BGL_2k` sample, as the plan describes. Keep parent stories open until their
 acceptance criteria pass. Earlier sprints' kickoff guides are historical; use
 this guide and #137 for current assignments.
 
