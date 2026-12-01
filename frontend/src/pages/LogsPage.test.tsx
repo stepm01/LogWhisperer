@@ -173,6 +173,9 @@ describe('Block explanations', () => {
       expect.objectContaining({ page: 2, q: undefined, block_id: undefined }),
       expect.any(AbortSignal),
     )
-    expect(window.location.search).toBe('?page=2')
+    const params = new URLSearchParams(window.location.search)
+    expect(params.get('page')).toBe('2')
+    expect(params.has('q')).toBe(false)
+    expect(params.has('block')).toBe(false)
   })
 })

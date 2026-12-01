@@ -135,7 +135,7 @@ describe('A BGL file on the log screens', () => {
         { start: '2005-06-03T16:00:00', total: 4, levels: { INFO: 3, SEVERE: 1 }, flagged: 0 },
       ],
     })
-    openPage({ upload })
+    openPage({ upload }, '?chart=line')
     const chart = await screen.findByRole('group', { name: /Log activity over time/ })
     expect(within(chart).getByLabelText('SEVERE lines')).toBeInTheDocument()
     expect(within(chart).queryByLabelText('FAILURE lines')).toBeNull()

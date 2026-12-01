@@ -6,6 +6,7 @@
  */
 
 import type { LogsQuery } from './api'
+import { readChartSettings, writeChartSettings, type ChartSettings } from './chartSettings'
 import { ALL_LEVELS, BGL_NODE_ID, HDFS_BLOCK_ID } from './levels'
 
 /** The levels offered when the file's own levels aren't known yet (#146). */
@@ -31,6 +32,7 @@ export interface LogParams {
   block: string | null
   /** Whether the table should include only lines from flagged blocks. */
   flaggedOnly: boolean
+  chart?: Partial<ChartSettings>
 }
 
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
@@ -58,10 +60,11 @@ export function readParams(search: string): LogParams {
     },
     block,
     flaggedOnly: block === null && params.get('flagged') === '1',
+    chart: readChartSettings(params),
   }
 }
 
-export function toSearchParams({ page, pageSize, filters, block, flaggedOnly }: LogParams): URLSearchParams {
+export function toSearchParams({ page, pageSize, filters, block, flaggedOnly, chart }: LogParams): URLSearchParams {
   const params = new URLSearchParams()
   if (page !== 1) params.set('page', String(page))
   if (pageSize !== DEFAULT_PAGE_SIZE) params.set('size', String(pageSize))
@@ -71,6 +74,7 @@ export function toSearchParams({ page, pageSize, filters, block, flaggedOnly }: 
   if (filters.end) params.set('end', filters.end)
   if (block) params.set('block', block)
   else if (flaggedOnly) params.set('flagged', '1')
+  if (chart) writeChartSettings(params, chart)
   return params
 }
 
