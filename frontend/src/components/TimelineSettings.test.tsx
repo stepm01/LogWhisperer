@@ -138,15 +138,36 @@ describe('Flagged-blocks strip', () => {
     })),
   }
 
-  it('US-9-T-2 draws one strip cell per flagged bucket, darker for more, with no numbers on the chart', () => {
+  it('US-9-T-2 keeps US-5-T-3\'s numbered diamonds when every bucket has room for them', () => {
     const { container } = render(<TimelineChart data={data} />)
-    const cells = Array.from(container.querySelectorAll('rect.timeline-flag'))
-    expect(cells).toHaveLength(2)
+    expect(container.querySelectorAll('g.timeline-flag path')).toHaveLength(2)
+    expect(container.querySelectorAll('rect.timeline-flag')).toHaveLength(0)
+    expect(screen.getByLabelText('3 flagged blocks at 2008-11-09 20:30:00 UTC')).toHaveTextContent('3')
+    expect(screen.getByLabelText('1 flagged block at 2008-11-09 20:45:00 UTC')).toHaveTextContent('1')
+    expect(screen.getByText('Flagged blocks', { selector: '.timeline-legend li' })).toBeVisible()
+    expect(chart()).toHaveAccessibleName(/Diamonds label flagged block counts/)
+  })
+
+  it('US-9-T-2 draws a strip cell per flagged bucket on a crowded chart, darker for more, with no numbers', () => {
+    const { container } = render(<TimelineChart data={many} />)
+    expect(container.querySelectorAll('rect.timeline-flag')).toHaveLength(50)
+    expect(container.querySelectorAll('g.timeline-flag')).toHaveLength(0)
     const opacity = (label: string) => Number(screen.getByLabelText(label).getAttribute('opacity'))
-    expect(opacity('3 flagged blocks at 2008-11-09 20:30:00 UTC')).toBeCloseTo(1)
-    expect(opacity('1 flagged block at 2008-11-09 20:45:00 UTC')).toBeCloseTo(0.3 + 0.7 / 3)
+    expect(opacity('28 flagged blocks at 2008-11-09 20:27:00 UTC')).toBeCloseTo(1)
+    expect(opacity('1 flagged block at 2008-11-09 20:00:00 UTC')).toBeCloseTo(0.3 + 0.7 / 28)
     expect(container.querySelectorAll('.timeline-flag text')).toHaveLength(0)
     expect(screen.getByText('Flagged blocks (darker = more)')).toBeVisible()
+    expect(chart()).toHaveAccessibleName(/darker means more/)
+  })
+
+  it('US-9-T-2 AC4 shows filled legend swatches for bars and line swatches for lines', () => {
+    const { container, rerender } = render(<TimelineChart data={data} kind="bar" />)
+    expect(container.querySelectorAll('.timeline-legend svg rect')).toHaveLength(3)
+    expect(container.querySelectorAll('.timeline-legend svg line')).toHaveLength(0)
+    expect(chart()).toHaveAccessibleName(/Counts per bucket, starting at zero, drawn as bars/)
+    rerender(<TimelineChart data={data} kind="line" />)
+    expect(container.querySelectorAll('.timeline-legend svg line')).toHaveLength(3)
+    expect(container.querySelectorAll('.timeline-legend svg rect')).toHaveLength(0)
   })
 
   it('US-9-T-2 keeps 150 buckets of strip cells inside the plot without overlapping', () => {

@@ -32,16 +32,15 @@ describe('Timeline chart', () => {
     expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
   })
 
-  it('US-5-T-3 AC2 marks only positive known counts, including zero-line buckets', () => {
-    // Markers are strip cells since US-9-T-2 (they were diamonds); still one per bucket with flagged blocks.
+  it('US-5-T-3 AC2 labels diamonds only for positive known counts, including zero-line buckets', () => {
     const { container, rerender } = render(<TimelineChart data={data} />)
-    expect(container.querySelectorAll('rect.timeline-flag')).toHaveLength(2)
-    expect(screen.getByLabelText('3 flagged blocks at 2008-11-09 20:30:00 UTC')).toHaveAttribute('x', '52')
-    expect(Number(screen.getByLabelText('1 flagged block at 2008-11-09 20:45:00 UTC').getAttribute('x'))).toBeCloseTo(414 - 12)
+    expect(container.querySelectorAll('g.timeline-flag path')).toHaveLength(2)
+    expect(screen.getByLabelText('3 flagged blocks at 2008-11-09 20:30:00 UTC')).toContainHTML('M 52 27')
+    expect(screen.getByLabelText('1 flagged block at 2008-11-09 20:45:00 UTC')).toContainHTML('M 414 27')
     expect(screen.queryByText(/Anomaly markers unavailable/)).not.toBeInTheDocument()
     rerender(<TimelineChart data={{ ...data, buckets: [{ ...data.buckets[0], flagged: undefined }, data.buckets[1]] }} />)
     expect(screen.getByText(/Anomaly markers unavailable/)).toBeVisible()
-    expect(container.querySelectorAll('rect.timeline-flag')).toHaveLength(1)
+    expect(container.querySelectorAll('g.timeline-flag path')).toHaveLength(1)
   })
 
   it('US-5-T-3 AC3 makes every bucket keyboard focusable and shows identical pointer and focus details', () => {
