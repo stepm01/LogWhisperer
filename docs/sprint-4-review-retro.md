@@ -1,8 +1,9 @@
 # Sprint 4 sprint review and retrospective
 
-**When:** Tuesday 2026-12-01, 5:00 pm Pacific — release day. Tuesday is not one
-of our standing stand-up slots (Mon/Wed/Fri), so confirm it in Slack by Monday
-morning or move it to Monday 2026-11-30 at the usual time.
+**When:** held on Monday 2026-11-30, brought forward from Tuesday 2026-12-01 so
+the team could wrap up before the Wednesday 2026-12-02 presentation. The record
+of what was decided is in
+[sprint-4-scrum.md](sprint-4-scrum.md#sprint-review-record).
 **Where:** the usual meeting link, cameras on (`docs/working-agreements.md`).
 **Who:** all five. Stepan accepts or rejects as Product Owner; Stanley runs both
 halves as Scrum Master.

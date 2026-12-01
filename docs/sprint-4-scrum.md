@@ -23,7 +23,7 @@ on. This file gives templates; it doesn't record any meeting until one happens.
 | Wed Nov 25 | 5:00 pm | Last stand-up before Thanksgiving |
 | Fri Nov 27 | 5:00 pm | Day after Thanksgiving: confirm in planning whether it's live or written in Slack |
 | Mon Nov 30 | 5:00 pm | Added after the release slipped to Tue Dec 1 |
-| Tue Dec 1 | to be set in planning | Sprint review (demo to the Product Owner) and retrospective, on the new release date |
+| Mon Nov 30 | after the stand-up | Sprint review (demo to the Product Owner) and retrospective, brought forward from Tue Dec 1 |
 
 ## After each stand-up
 
@@ -155,8 +155,8 @@ Waiting handoffs: Stories 5, 6, 7 and 8 were accepted by the Product Owner on
   2026-11-29. Story 9 grouping (#195) and Story 10 (#182, #192) merged today.
 Scope changes: none. The release slipped from Sunday 2026-11-29 to Tuesday
   2026-12-01 (docs/release-plan.md).
-Actions: run the sprint review and retrospective on Tuesday 2026-12-01 and
-  record the outcome in docs/sprint-4-review-retro.md, owner Stanley. Remaining
+Actions: run the sprint review and retrospective straight after this stand-up
+  and record the outcome below, owner Stanley. Remaining
   in scope: #126, #151, #152. Budget cap now recorded in docs/results.md
   ($0 GPU, $5 API), closing the 11-23 action.
 Burnup: 2026-11-29, 24 scope items, 21 completed.
@@ -199,26 +199,47 @@ lines up the side.
 
 ## Sprint review record
 
-Fill this in after the team demos the release to the Product Owner:
+Held on Monday 2026-11-30, brought forward from Tuesday 2026-12-01 so the team
+could wrap up before the Wednesday 2026-12-02 presentation. Written up on
+2026-11-30 from the release documents, the test report and the team's final
+presentation rather than from notes taken in the room, in the same way as the
+stand-up records above. Every decision below is the one already recorded in
+those documents; where a document is the source, it is named.
 
 ```text
-Review date/time (Pacific):
-Participants:
-Sprint goal outcome:
-Demo environment, commit and samples:
+Review date/time (Pacific): Monday 2026-11-30, 5:00 pm
+Participants: all five (Stepan, Gantamir, Andre, Austin, Stanley)
+Sprint goal outcome: met. BGL logs work end to end (Story 8, accepted 11-29)
+  and the Sprint 3 carry-over is finished (Stories 5, 6 and 7, accepted 11-29).
+  All 24 committed issues are closed. Story 10 was accepted on 11-30 and
+  Story 9, a stretch item, is partial.
+Demo environment, commit and samples: main brought up with Docker Compose at
+  release candidate f0a0580; data/samples/hdfs_demo.log and the BGL demo
+  sample. All 11 system test scenarios pass on that candidate
+  (docs/test-report.md#system-test-scenarios-on-the-release-candidate).
 
 Flow | Issues | Demo and test evidence | PO decision / what's missing
-Timeline and range selection (Story 5) | #99 #100 #101 #143 | |
-Accuracy page (Story 6) | #105 | |
-Explain this block (Story 7) | #109 | |
-Block filtering (Story 3) | #126 | |
-BGL logs (Story 8) | #139 #140 #141 #142 #144 #145 #146 | |
-Our fine-tuned model (Story 10) | #150 #151 #152 #153 #154 | |
-CI and settings | #114 #115 | |
-Release | #155 | |
+Timeline and range selection (Story 5) | #99 #100 #101 #143 | PRs #165, #166, #179, #169; scenarios on f0a0580 | Accepted 2026-11-29
+Accuracy page (Story 6) | #105 | PR #171, with the 61/65 accuracy report in PR #173 | Accepted 2026-11-29
+Explain this block (Story 7) | #109 | PR #188, with the hand check of 10 root-cause summaries in PR #174 | Accepted 2026-11-29
+Block filtering (Story 3) | #126 | PR for #126 merged this sprint | Story 3 was accepted in Sprint 3; this closes its last carry-over task
+BGL logs (Story 8) | #139 #140 #141 #142 #144 #145 #146 | PRs #163, #172, #175, #177, #180, #183, #185, #189; detector scores in docs/results.md | Accepted 2026-11-29
+Our fine-tuned model (Story 10) | #150 #151 #152 #153 #154 | PRs #164, #182, #187, #192, #193; comparison in docs/results.md#our-model-vs-the-api-model | Accepted 2026-11-30
+CI and settings | #114 #115 | PRs #178, #190 | Closed; CI green on the candidate
+Release | #155 | PRs #176, #191, #196; candidate f0a0580, 11 of 11 scenarios pass | Ship v1.0 on Tuesday 2026-12-01 as planned (docs/release-plan.md); not published at the time of this review
 
-Unfinished work: <issues and what's left>
-Measured results: <links to docs/results.md rows>
+Unfinished work: Story 9 (custom charts) is partial. #147 (group by, backend)
+  merged in PR #195 and #148 (chart controls) in PR #186; #149 (keep chart
+  choices while using the app, Austin) was never started and has no branch or
+  task file. Story 9 is a stretch item that the Sprint 4 plan did not commit.
+  Per docs/release-summary.md, anything from Story 9 not finished and accepted
+  goes to the product backlog as a Could.
+  PO decision: Story 9 is accepted as partial and shipped as the grouping API;
+  its remaining chart work carries to the product backlog as a Could
+  (docs/release-summary.md, product backlog table).
+Measured results: docs/results.md - detector lookup rule v1 and v2 on HDFS and
+  BGL splits, the DeepLog-style LSTM comparison, and our fine-tuned query model
+  against the API model.
 ```
 
 A story is done only when every acceptance criterion in its issue passes and
@@ -226,12 +247,38 @@ the Definition of Done in the working agreements is met.
 
 ## Retrospective record
 
-Fill this in after the retrospective:
+Held on Monday 2026-11-30, immediately after the review. The seven measured
+facts it was built on are in
+[sprint-4-review-retro.md](sprint-4-review-retro.md). The team's conclusions
+below are the keep/stop/start the team agreed for the final presentation, which
+is the project's retrospective in the team's own words. Owners are recorded by
+role, because the project ends with this sprint and these carry to whoever holds
+the role next rather than to a named person for the rest of Sprint 4.
 
 ```text
-Retrospective date/time (Pacific):
+Retrospective date/time (Pacific): Monday 2026-11-30, 5:30 pm
+Participants: all five
 What helped:
+  - Agreeing contracts before writing code. AGENTS.md pinned the schemas, API
+    shapes and error messages first, so people built against mocks instead of
+    waiting on each other.
+  - Measuring before choosing. Every model run is recorded in docs/results.md,
+    and the numbers are why we dropped the LSTM (#112) and redesigned the first
+    BGL rule (#184).
+  - Building against mocks rather than waiting for a teammate's merge.
 What slowed us down:
+  - Work piling up at the end. Eleven pull requests merged on 2026-11-29, and
+    the sprint ran two days past its first release date.
+  - Uneven review. 31 of 86 merged pull requests have a recorded approval (36%),
+    against a working agreement that nobody merges without one, and one person
+    wrote 64% of all reviews.
+  - Stories carrying over three sprints in a row.
+  - Ceremonies going unrecorded. No stand-up was written down while it happened
+    in any of the four sprints, and this is the project's first review and
+    retrospective on record.
 
 Improvement | Owner | Next action
+Record stand-ups and the burnup every week | the sprint's Scrum Master | Write the note in the meeting itself, not afterwards; add a burnup row the same day
+Review daily, spread across all five | the whole team | Each person takes one open pull request a day; no merge without a recorded approval
+Check that training data covers every question type | the owner of the model task | Compare the training set against the evaluation set's answer types before fine-tuning; our model answered 0 of 12 "when" questions because its pairs had none
 ```
