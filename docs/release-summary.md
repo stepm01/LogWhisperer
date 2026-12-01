@@ -1,6 +1,8 @@
-# Release summary: LogWhisperer v1.0
+# Release Summary: LogWhisperer v1.0
 
-November 30, 2026. Stories 1–8 checked on `main` at `d0e9cb7`. Stories 1–4 were accepted in earlier sprints, Stories 5–8 by the Product Owner on November 29, and Story 10 on November 30 after #182 and #192 merged (`main` at `e990041`). Story 9 is in progress until Sprint 4 ends on Tuesday, December 1. v1.0 is not published yet.
+**Product:** LogWhisperer · **Team:** LogWhisperer (Andre, Austin, Gantamir, Stanley, Stepan) · **Date:** November 30, 2026
+
+November 30, 2026. Stories 1–8 checked on `main` at `d0e9cb7`. Stories 1–4 were accepted in earlier sprints, Stories 5–8 by the Product Owner on November 29, and Story 10 on November 30 after #182 and #192 merged (`main` at `e990041`). Story 9 is in progress until Sprint 4 ends on Tuesday, December 1. On November 30 all stories were rechecked as user scenarios on the release candidate `f0a0580`, and all 11 passed ([test report](test-report.md#system-test-scenarios-on-the-release-candidate)). v1.0 is not published yet.
 
 Related: [release plan](release-plan.md) · [release notes](release-notes.md) · [test report](test-report.md) · [user guide](user-guide.md) · [results](results.md)
 

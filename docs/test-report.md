@@ -1,4 +1,84 @@
-# Test report: LogWhisperer v1.0
+# Test Plan and Report: LogWhisperer v1.0 (part 2, test report)
+
+**Product:** LogWhisperer · **Team:** LogWhisperer (Andre, Austin, Gantamir, Stanley, Stepan) · **Date:** November 30, 2026
+**Plan:** [test-plan.md](test-plan.md) (part 1)
+
+## System test scenarios on the release candidate
+
+**Release candidate:** `main` at `f0a0580` (November 30, 2026, after #182, #192, #194 and #195), with CI passing on all four jobs ([run 46540826133](https://github.com/stepm01/LogWhisperer/actions/runs/46540826133)).
+**How:** run by Stepan with Claude Code in a headless Chromium at 1440×900, clicking through the app like a user. Backend (uvicorn) and frontend (Vite) are from that commit, with OpenSearch 2.19.7 in Docker, `claude-haiku-5-5`, the model files `lookup-rule-hdfs-v1` and `lookup-rule-bgl-v2`, and our fine-tuned query model served locally by `training/serve_query_model.py`. Input files: `data/samples/hdfs_demo.log` (SHA-256 `f214240d…`) and `data/samples/bgl_demo.log` (`22ded835…`). Screenshots are in [docs/screenshots](screenshots/).
+
+**Result: 11 of 11 scenarios pass.** Story 9 is covered only for its merged backend part.
+
+### Scenario 1: Upload and browse a log (Story 1): Pass
+1. Open `http://localhost:5173`. The page shows "Upload a log file".
+2. Click **choose a file**, pick `hdfs_demo.log` (13.4 MB) and click **Upload**.
+3. **Expected:** the log page opens with Lines 100,001, Parsed 100,001, Not parsed 0, and a table with Line, Timestamp (UTC), Level, Component and Message columns.
+4. **Actual:** as expected, about 3 s after clicking Upload. Line 1 reads `2008-11-09 20:35:33 · INFO · dfs.DataNode$DataXceiver · Receiving block blk_8595954612153362607 …` ([screenshot](screenshots/01-upload.png)).
+
+### Scenario 2: Unsupported and empty files (Story 1): Pass
+Checked through the upload request the page sends (`POST /api/logs/upload`):
+1. Upload an empty `empty.log`. **Expected and actual:** "File is empty."
+2. Upload `x.csv`. **Expected and actual:** "Only .log and .txt files are supported."
+
+### Scenario 3: Filter by keyword, level and time (Story 2): Pass
+1. On the `hdfs_demo.log` page, type `PacketResponder` in **Search** and tick **INFO**.
+2. Set **From (UTC)** to `2008-11-09 21:00` and **To (UTC)** to `2008-11-09 21:10`.
+3. **Expected:** a nonzero count smaller than each filter alone. The filters are kept in the URL.
+4. **Actual:** "Showing 1–50 of 390 matching lines", and the URL has `?q=PacketResponder&level=INFO&start=…&end=…`. The To minute is included whole, so this matches the API's 390 for an end of 21:10:59. The 360 in the November 29 check used an end of 21:10:00 ([screenshot](screenshots/04-filters.png)).
+
+### Scenario 4: See unusual blocks and their lines (Story 3): Pass
+1. Look at **Unusual blocks**. **Expected:** "146 flagged", scored by `lookup-rule-hdfs-v1`, with a score per block. **Actual:** as expected ([screenshot](screenshots/03-unusual-blocks.png)).
+2. Click `blk_-1009284756580063377`. **Expected:** only that block's 21 lines, in line order. **Actual:** "Showing 1–21 of 21 matching lines", lines 9,570 to 24,197 in ascending order, every row mentioning the block.
+
+### Scenario 5: Ask a question in plain English (Story 4): Pass
+With **Query model** set to **API model**:
+1. Ask "How many WARN lines were emitted by dfs.FSDataset?" **Expected:** 58, with supporting lines. **Actual:** "dfs.FSDataset emitted 58 WARN lines …", with "Supporting log lines" (line 4,561 first) and **Show query** ([screenshot](screenshots/06-ask-api.png)).
+2. Ask "Which lines mention block blk_123456789?" **Expected:** "I don't know." instead of a guess. **Actual:** "I don't know."
+
+### Scenario 6: Errors and anomalies over time (Story 5): Pass
+1. Look at **Activity over time**. **Expected:** buckets per 15 minutes with Total and WARN series and flagged-block markers. **Actual:** as expected ([screenshot](screenshots/08-timeline.png)).
+2. Drag across the plot from the 21:45 bucket to the 23:00 bucket. **Expected:** From/To become 21:45 and 23:14, and the table shows the lines of those six buckets (226 + 216 + 217 + 262 + 117 + 87 = 1,125). **Actual:** "Showing 1–50 of 1,125 matching lines" ([screenshot](screenshots/09-timeline-filtered.png)).
+
+### Scenario 7: Accuracy page (Story 6): Pass
+1. Click **Accuracy**. **Expected:** the latest report. **Actual:** "98.5% (64 of 65)", `claude-haiku-5-5`, questions_v2; counts 25/26, lists 18/18, times 12/12, yes/no 9/9; detector hdfs_v1 P 0.995 R 0.985 F1 0.990, hdfs_v2 P 0.956 R 1.000 F1 0.978 ([screenshot](screenshots/10-accuracy.png)).
+
+### Scenario 8: Explain a flagged block (Story 7): Pass
+1. Click **Explain** for `blk_-1009284756580063377`. **Expected:** at most 5 sentences, each citing lines. **Actual:** 4 sentences, each ending in clickable "Line N" citations ([screenshot](screenshots/05-explain-block.png)).
+2. Click **Line 23873**. **Expected:** the table opens the page with that line and highlights it. **Actual:** page 478, row 23,873 highlighted.
+
+### Scenario 9: BGL logs (Story 8): Pass
+1. Upload `bgl_demo.log`. **Expected:** detected as BGL and scored per node. **Actual:** Lines 100,000, Parsed 99,988, Not parsed 12; "Unusual nodes, 3,091 flagged" by `lookup-rule-bgl-v2`, with IDs like `bgl_node_R00-M1-N4-C:J08-U01`. The level filter shows INFO, WARNING, SEVERE, ERROR, FATAL and FAILURE ([screenshot](screenshots/11-bgl.png)).
+2. Ask "How many FATAL lines are in this file?" **Expected:** the same count as the FATAL level filter (20,653). **Actual:** "The file contains 20653 FATAL lines (lines 9776, 9777)."
+3. Known problem 5 seen: the timeline legend still says "Flagged blocks" on BGL files (fixed in #186, not merged).
+
+### Scenario 10: Our fine-tuned model (Story 10): Pass
+1. On the `hdfs_demo.log` page, set **Query model** to **Our fine-tuned model**.
+2. Ask "How many WARN lines were emitted by dfs.FSDataset?" **Expected:** 58, answered with our model. **Actual:** "The uploaded log contains 58 WARN lines emitted by dfs.FSDataset …", "Model: query-lora-qwen25-coder-1p5b-v1", in 7.0 s ([screenshot](screenshots/07-ask-our-model.png)).
+3. Ask "How many ERROR lines are in this file?" **Expected:** a confirmed zero. **Actual:** "There are 0 matching log lines."
+
+### Scenario 11: Group the chart's counts (Story 9, backend part only): Pass
+1. Request `GET /api/logs/histogram?file_id=<bgl>&group_by=event_id`. **Expected:** each bucket's groups add up to its total. **Actual:** 57 buckets of 6 h, 99,988 lines, top 10 events plus `other`, and every bucket adds up. The same holds for `component`, and for both values on HDFS (checked in the #195 review).
+2. The chart controls (#186) and kept choices (#149) aren't merged, so Story 9 is not accepted.
+
+## Unit tests on the release candidate
+
+The tests are in `backend/tests/`, `training/tests/`, `eval/tests/`, `scripts/tests/` and `frontend/src/**/*.test.ts(x)`. CI runs them on every pull request and on `main`. To run them during the review, see section 1 below.
+
+| Suite | Result on `f0a0580` |
+|---|---|
+| Backend (`ruff check .`, `pytest`) | Pass: 737 passed, 1 skipped |
+| Eval and scripts (`ruff`, `pytest eval/tests scripts/tests`) | Pass: 165 passed locally |
+| Training (`ruff`, `pytest training/tests`) | Pass in CI. Locally, three test files need numpy and pandas from `training/requirements.txt` |
+| Frontend (`eslint`, `npm run build`, `npm test`) | Pass: 107 passed in 13 files |
+
+No test failed on the release candidate. The skipped test needs a dataset file that CI doesn't download.
+
+---
+
+The sections below record the first full release check, on `main` at `d0e9cb7` (November 29).
+
+# Test report: November 29 check
 
 **Date:** November 29, 2026
 **Commit tested:** `main` at `d0e9cb7` (after merging #180, #183, #185, #188, #189, #190 and #176)

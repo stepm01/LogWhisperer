@@ -1,6 +1,8 @@
-# Test plan: LogWhisperer v1.0
+# Test Plan and Report: LogWhisperer v1.0 (part 1, test plan)
 
-How we test LogWhisperer, what each level covers and when the release passes. Results are in the [test report](test-report.md).
+**Product:** LogWhisperer · **Team:** LogWhisperer (Andre, Austin, Gantamir, Stanley, Stepan) · **Date:** November 30, 2026
+
+How we test LogWhisperer, what each level covers and when the release passes. Part 2, the [test report](test-report.md), holds the system test scenarios with Pass/Fail for the release candidate and the unit test results.
 
 ## Scope
 
