@@ -1,0 +1,37 @@
+# LoRA fine-tune of a small open model that writes our OpenSearch queries (#151, US-10-T-2).
+# Trains on the verified pairs from #150 (training/pairs/). Runs on a free Kaggle
+# or Colab T4 GPU; see training/README.md ("Fine-tuning the question model").
+#   python training/finetune.py bundle --config training/configs/query_lora_qwen25_coder_1p5b.yaml
+#   then run training/kaggle_finetune.ipynb
+
+run_name: query-lora-qwen25-coder-1p5b-v1
+owner: stepm01
+task: question_to_query
+# Qwen2.5-Coder: a standard decoder that fits a T4 in fp32 with LoRA and is easy
+# to serve (#152). Newer Qwen3.5 small models (Mar 2026) were considered; they use
+# a new hybrid, multimodal architecture, which adds risk on a T4 and for serving.
+base_model: Qwen/Qwen2.5-Coder-1.5B-Instruct
+seed: 42
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+train:
+  epochs: 3
+  batch_size: 1             # examples are ~1,300 tokens, mostly the app's system prompt
+  grad_accumulation: 8      # 8 examples per optimizer step
+  learning_rate: 0.0002
+  warmup_ratio: 0.05
+  max_length: 2048          # a longer pair stops the run instead of being cut
+  max_new_tokens: 512       # for the validation predictions
+  gradient_checkpointing: true
+
+logging:
+  wandb_entity: log-whisperer
+  wandb_project: logwhisperer
+
+output:
+  hf_repo: logwhisperer-models/logwhisperer

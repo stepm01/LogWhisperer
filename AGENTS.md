@@ -80,7 +80,7 @@ registration and `docs/results.md` before implementation.
 - **Frontend:** Node 20+, Vite, React, TypeScript (strict), ESLint, the browser `fetch` API.
 - **Search:** OpenSearch 2.x, single node, security plugin disabled for local development only.
 - **Local ports:** backend `8000`, frontend `5173`, OpenSearch `9200`.
-- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`) and `MODEL_PATH` (the anomaly model file, default `models/baseline_lookup.json`; create it with `python training/export_lookup_model.py`) and `ACCURACY_REPORT_PATH` (the accuracy report, default `eval/results/latest_report.json`); frontend `VITE_API_URL` (default `http://localhost:8000`). Secrets go in `.env` (git-ignored), never in code.
+- **Environment variables:** backend `OPENSEARCH_URL` (default `http://localhost:9200`; `http://opensearch:9200` inside Docker Compose), `ANTHROPIC_API_KEY` (secret) and `LLM_MODEL` (default `claude-haiku-5-5`) and `MODEL_PATH` (the HDFS anomaly model file, default `models/baseline_lookup.json`; create it with `python training/export_lookup_model.py`) and `BGL_MODEL_PATH` (the BGL anomaly model file, default `models/bgl_lookup.json`; create it with `python training/export_bgl_lookup_model.py`) and `ACCURACY_REPORT_PATH` (the accuracy report, default `eval/results/latest_report.json`) and `QUERY_MODEL_URL` (our fine-tuned query model's OpenAI-compatible server, default `http://localhost:8001`; `http://host.docker.internal:8001` inside Docker Compose) and `QUERY_MODEL_NAME` (default `query-lora-qwen25-coder-1p5b-v1`); frontend `VITE_API_URL` (default `http://localhost:8000`) and `VITE_ASK_MODEL_SELECTION` (`true` shows the query model selector; Compose sets it). Secrets go in `.env` (git-ignored), never in code.
 - **Data:** the sample everyone tests on is `data/samples/hdfs_100k.log`, created by `scripts/download_hdfs.py` (#23).
 
 ## Contracts (do not change without team agreement)
@@ -252,7 +252,7 @@ document. A missing index or document is a cache miss, not an error.
 - `backend/app/search`: `index_lines(file_id: str, lines: list[ParsedLine]) -> int` (returns the number indexed; creates the index with the mapping if missing)
 - `backend/app/anomaly`:
   - `AnomalyModel`: `name: str` and `score(sequences: Sequence[Sequence[str]]) -> list[BlockScore]`. It takes the ordered event IDs of many blocks at once and returns one `BlockScore(score, flagged)` per block, so the LSTM (#61) can replace the baseline without changing the API.
-  - `get_anomaly_model() -> AnomalyModel` loads the file at `MODEL_PATH` on first use (not at startup) and raises `AnomalyModelUnavailableError` if it is missing or doesn't match the parser's event IDs.
+  - `get_anomaly_model(log_format: str = "hdfs") -> AnomalyModel` loads the model for a file format on first use (not at startup): the file at `BGL_MODEL_PATH` for `"bgl"` (expecting `BglEventMatcher().event_ids`), otherwise the file at `MODEL_PATH` (expecting the HDFS IDs). It raises `AnomalyModelUnavailableError` if the file is missing or doesn't match that parser's event IDs. A relative path is read from the repo root. The upload picks the model from the detected `format`, and the block scorer it uses is called as `scorer(log_format, lines)`.
   - `score_blocks(lines: list[ParsedLine], model: AnomalyModel) -> list[BlockResult]` groups lines by `block_ids` and scores each block in one batch.
   - `index_anomalies(file_id: str, blocks: list[BlockResult]) -> int` (returns the number indexed; creates the index with the mapping if missing, or adds the two time fields to an index made without them). `BlockResult` also carries `first_timestamp` and `last_timestamp` (`datetime | None`).
 - `backend/app/search/anomalies`: `build_anomalies_query(file_id: str, flagged_only: bool = True) -> dict` is pure; `read_anomalies(file_id: str, page: int, page_size: int, flagged_only: bool = True) -> tuple[int, str, list[dict]]` returns the exact matching count, model name and stored block items from the `anomalies` index defined in #62. Retrieval owns and closes its client and never loads a scoring model.
@@ -263,7 +263,9 @@ document. A missing index or document is a cache miss, not an error.
   - `get_file_context(file_id: str) -> FileContext` (line count, first and last timestamp, level counts)
   - `generate_query(question: str, file_id: str, context: FileContext, client: anthropic.Anthropic) -> QueryResult`: `status` is `"ok"` (with a guarded `body` for the `logs` index and an `answer_type` of `count`, `lines` or `aggregation`) or `"unsupported"` (with the reason in `explanation`). Raises `ValueError("Question is empty.")` and `LLMUnavailableError` when the API call fails.
   - `guard_query(raw: dict, file_id: str) -> dict` (the server-side guardrails; raises `UnsafeQueryError`). Every model-written query goes through it before it runs.
-  - `generate_answer(question: str, file_id: str, query_result: QueryResult, client: anthropic.Anthropic, *, search_client: OpenSearch | None = None) -> AnswerResult` (#68): runs the guarded query from #67, rechecking its allowlists and file scope before execution. The result has `status` (`"answered"`, `"no_match"`, or `"unsupported"`), `answer`, `query` (the guarded body, or `None` when unsupported), `lines` (at most 20 `LogLine` evidence items), `model`, and `input_tokens`/`output_tokens` (query plus answer generation).
+  - `check_generated(generated: GeneratedQuery, file_id: str, *, model: str, input_tokens: int = 0, output_tokens: int = 0) -> QueryResult` applies those checks to a proposed query, whichever model wrote it.
+  - `generate_query_with_our_model(question: str, file_id: str, context: FileContext, client: OurModelClient) -> QueryResult` (US-10-T-3): our fine-tuned model writes the query from the same `SYSTEM_PROMPT` and `user_message(question, context)` it was trained on; its reply is read as a `GeneratedQuery` (the span from the first `{` to the last `}`) and goes through `check_generated`. A reply that isn't a query is `unsupported` ("Our model's reply wasn't a query."). `OurModelClient.complete(messages) -> (text, prompt_tokens, completion_tokens)` posts an OpenAI chat-completions request to `QUERY_MODEL_URL` and raises `LLMUnavailableError` if the server can't be reached or errors. The server is `training/serve_query_model.py` (its dependencies are in `training/requirements-serve.txt`, not the backend's).
+  - `generate_answer(question: str, file_id: str, query_result: QueryResult, client: anthropic.Anthropic, *, search_client: OpenSearch | None = None, answer_model: str | None = None) -> AnswerResult` (#68): `answer_model` is the API model that writes the answer sentences when another model wrote the query (US-10-T-3); the result's `model` still names the query's model. It runs the guarded query from #67, rechecking its allowlists and file scope before execution. The result has `status` (`"answered"`, `"no_match"`, or `"unsupported"`), `answer`, `query` (the guarded body, or `None` when unsupported), `lines` (at most 20 `LogLine` evidence items), `model`, and `input_tokens`/`output_tokens` (query plus answer generation).
     - The answer model receives only the question, exact hit count, aggregations, the guarded query's `size`, `sort` and `aggs`, which evidence line shows each aggregation result, and at most 20 returned evidence lines. Long `raw`/`message` fields are truncated to 4,000 characters plus a truncation marker in the model prompt; returned `LogLine` values are preserved.
     - Nonzero count/aggregation queries with `size: 0` get a bounded evidence lookup using the same filters (US-4-T-8): each top-level `max`/`min` aggregation adds the matching line holding that value, each top-level `terms` aggregation adds the lowest-numbered matching line of each bucket (one extra search), then the first matching lines in `line_no` order fill the rest, without duplicates. Model answers have one or two sentence entries, each citing only supplied evidence lines; the app appends the checked citations.
     - An exact count of zero returns `"answered"` with `"There are 0 matching log lines."`, no citations and no answer-model call. This is a confirmed count, not insufficient evidence.
@@ -271,7 +273,7 @@ document. A missing index or document is a cache miss, not an error.
     - Empty questions raise `ValueError("Question is empty.")`; answer API failures raise `LLMUnavailableError`. Unsafe queries, search failures and incomplete search results propagate rather than becoming guessed answers. A supplied search client belongs to the caller; otherwise the function creates and closes one.
   - `fetch_block_lines(client, file_id: str, block_id: str) -> list[LogLine]` reads at most 200 lines for exactly that file and block in line order.
   - `summarize_block(block_id: str, lines: list[LogLine], client: anthropic.Anthropic, model: str | None = None) -> SummaryResult` returns `summarized` with at most five checked cited sentences, or `insufficient_evidence` with none.
-- The upload endpoint gets `index_lines`, the block scorer and `index_anomalies` through FastAPI dependencies so tests can swap in fakes; the ask endpoint gets its LLM client from `get_llm_client`, its file context reader from `get_context_reader` and its search client from `get_answer_search_client` the same way. The summary endpoint reuses `get_llm_client` and gets one endpoint-owned OpenSearch client from `get_summary_search_client`. **Tests in CI must not need a running OpenSearch or an API key.**
+- The upload endpoint gets `index_lines`, the block scorer and `index_anomalies` through FastAPI dependencies so tests can swap in fakes; the ask endpoint gets its LLM client from `get_llm_client`, its file context reader from `get_context_reader`, its search client from `get_answer_search_client` and our query model's client from `get_our_model_client` the same way. The summary endpoint reuses `get_llm_client` and gets one endpoint-owned OpenSearch client from `get_summary_search_client`. **Tests in CI must not need a running OpenSearch or an API key.**
 
 ### HTTP API
 
@@ -291,7 +293,7 @@ All errors use FastAPI's default shape: `{"detail": "Human-readable message."}`.
 - `400 {"detail": "File is empty."}`
 - `400 {"detail": "Only .log and .txt files are supported."}`
 - `413 {"detail": "File is larger than 200 MB."}`
-- `500 {"detail": "The anomaly model is not available."}` when the model file at `MODEL_PATH` is missing or unusable. Blocks are scored before anything is indexed, so nothing is written. If storing the results fails after the lines were indexed, the upload returns `500 {"detail": "Internal Server Error"}` and the lines stay indexed.
+- `500 {"detail": "The anomaly model is not available."}` when the model file for the detected format (`MODEL_PATH` for HDFS, `BGL_MODEL_PATH` for BGL) is missing or unusable. Blocks are scored before anything is indexed, so nothing is written. If storing the results fails after the lines were indexed, the upload returns `500 {"detail": "Internal Server Error"}` and the lines stay indexed.
 
 `file_id` is a new UUID4 hex string per upload. `blocks_total` is the number of distinct blocks in the file and `blocks_flagged` how many the model flagged (see the `anomalies` index).
 `format` is `"hdfs"`, `"bgl"` or `"unknown"`. Detection happens once per file
@@ -330,7 +332,7 @@ Filters combine with AND. Results are sorted by `line_no` ascending. An unknown 
   value must match `blk_-?\d+` or
   `bgl_node_[A-Z0-9][A-Z0-9:_-]{0,63}`)
 
-**`GET /api/logs/histogram`**: lines and flagged blocks per time bucket for one file (US-5-T-1, US-5-T-6)
+**`GET /api/logs/histogram`**: lines and flagged blocks per time bucket for one file (US-5-T-1, US-5-T-6, US-9-T-1)
 
 Takes `file_id` (required), the same optional `q`, `level`, `start`, `end` and `block_id` filters as `GET /api/logs` with the same meaning, and an optional `interval`: one of `1m`, `5m`, `15m`, `1h`, `6h`, `1d`. Without `interval`, the server picks the smallest one that gives at most 200 buckets between the first and last matching line.
 
@@ -340,12 +342,22 @@ Takes `file_id` (required), the same optional `q`, `level`, `start`, `end` and `
                      "levels": { "INFO": 790, "WARN": 22 }, "flagged": 3 } ] }
 ```
 
+- `group_by` (US-9-T-1, #147) is optional: `level` (the default), `component` or `event_id`. Without it, or with `level`, the response is exactly as above. With `component` or `event_id` the response also has a top-level `"group_by"`, and each bucket has `groups` instead of `levels`:
+
+  ```json
+  200 { "interval": "15m", "group_by": "component",
+        "buckets": [ { "start": "2008-11-09T20:30:00", "total": 812, "flagged": 3,
+                       "groups": { "dfs.DataNode": 700, "dfs.FSNamesystem": 100, "other": 12 } } ] }
+  ```
+
+  The groups listed are the 10 values with the most lines in the whole range that matches the filters (ties: the smaller value first), the same 10 in every bucket, without the groups that have no lines in that bucket. `other` is `total` minus the listed groups, so it also holds lines with no value for the field (for example lines with no `event_id`), and it is left out when 0. The groups of a bucket always add up to its `total`. `start`, `total`, `flagged`, the filters and the interval work as above. With no matching lines the response is `"buckets": []` with the requested `group_by`.
 - Buckets are sorted by `start` (UTC, aligned to the interval) and include empty buckets between the first and last matching line (`"total": 0, "levels": {}`). `total` is the sum of `levels`.
 - Lines without a timestamp (unparsed lines) aren't counted.
 - `flagged` (US-5-T-6, #143) is the number of flagged blocks of the file (see the `anomalies` index) whose `first_timestamp` falls in the bucket. It is always a non-negative integer, `0` when none started there, and it is only added to the buckets above: no bucket is added or extended for anomalies. Only `start`, `end` and `interval` affect it. `q`, `level` and `block_id` filter lines, not blocks, so a bucket with `"total": 0` can have `flagged` above 0. Blocks without a `first_timestamp` (stored before US-5-T-2, or with no timestamped line) aren't counted; re-upload the file. A missing `anomalies` index gives `flagged: 0` in every bucket.
 - No matching lines (including an unknown `file_id`) returns `200` with `"buckets": []` and the requested interval, or `"1m"`; flagged blocks are not shown then.
+- `400 {"detail": "group_by must be one of level, component, event_id."}` for any other value (case-sensitive, and an empty value too); no search runs.
 - `400 {"detail": "interval must be one of 1m, 5m, 15m, 1h, 6h, 1d."}`; the same `start`, `end` and `block_id` errors as `GET /api/logs`.
-- Search failures (lines or anomalies), partial or timed-out results, and buckets whose level counts don't add up to their line count use `500 {"detail": "Internal Server Error"}`, never a partial or empty histogram.
+- Search failures (lines or anomalies), partial or timed-out results, a top-groups result that isn't exact, and buckets whose level counts don't add up to their line count use `500 {"detail": "Internal Server Error"}`, never a partial or empty histogram.
 
 **`GET /api/anomalies`** (#63)
 
@@ -411,7 +423,7 @@ stored anomaly verdict.
 - `500 {"detail": "The accuracy report can't be read."}` when it isn't valid JSON or doesn't match the format below: every field the page reads must be present with its type (strings for `generated_at` and the model and set names, whole numbers of 0 or more for `total` and `correct` in `questions` and each `by_answer_type` entry, numbers for each split's `precision`, `recall` and `f1`). Extra fields are allowed and returned.
 - Read-only: the endpoint never writes or regenerates the report. The path comes from the `get_accuracy_report` dependency so tests can use a temporary file.
 
-**`POST /api/ask`** (#69): JSON body `{"file_id": "3f2a9c...", "question": "How many ERROR lines are there?"}`
+**`POST /api/ask`** (#69): JSON body `{"file_id": "3f2a9c...", "question": "How many ERROR lines are there?", "model": "api"}`
 
 ```json
 200 { "status": "answered", "answer": "There are 2 ERROR lines (lines 3, 8).",
@@ -424,6 +436,8 @@ stored anomaly verdict.
 
 - `status` is `"answered"`, `"no_match"` (answer `"I don't know."`) or `"unsupported"` (answer is the reason; `query` is `null`). `lines` holds at most 20 evidence lines. `usage` adds up the query step and the answer step. `took_ms` is the server's time in whole milliseconds.
 - A `file_id` with no indexed lines returns `200` `no_match` with `"I don't know."`, no `query`, no `lines` and zero usage; the language model is not called.
+- `model` (US-10-T-3) is optional: `"api"` (default) or `"ours"`. With `"ours"`, our fine-tuned model (`QUERY_MODEL_NAME`, served at `QUERY_MODEL_URL`) writes the query, the same guardrails apply, and the API model (`LLM_MODEL`) still writes the answer sentences. The response's `model` names the model that wrote the query, and `usage` adds our server's reported tokens to the answer step's. There is no fallback: if our model's server is down, the request gets the 502 below.
+- `400 {"detail": "model must be api or ours."}` for any other `model` value; no model is called
 - `400 {"detail": "Question is empty."}` for an empty or whitespace-only question
 - `422` (FastAPI's default) when `file_id` or `question` is missing
 - `502 {"detail": "The language model is unavailable."}` when either step can't reach the model
@@ -494,7 +508,8 @@ Each person owns **at least two** tasks per sprint that follow the [course sprin
 
 - Backlog and tasks: GitHub issues (`sprint-4` label and Sprint 4 milestone for committed work; #137 records scope decisions)
 - Current kickoff and handoffs: [docs/sprint-4-kickoff.md](docs/sprint-4-kickoff.md)
-- Sprint 4 stand-ups and burnup: [docs/sprint-4-scrum.md](docs/sprint-4-scrum.md)
+- Sprint 4 stand-ups and burnup: [docs/sprint-4-scrum.md](docs/sprint-4-scrum.md) and [docs/sprint-4-burnup.csv](docs/sprint-4-burnup.csv)
+- Sprint review and retrospective agenda (Tue Dec 1, release day): [docs/sprint-4-review-retro.md](docs/sprint-4-review-retro.md)
 - Earlier sprints: kickoff guides `docs/sprint-1-kickoff.md` to `docs/sprint-3-kickoff.md`, and the [earlier-sprint materials audit](docs/sprint-3-preparation.md)
 - Training workflow: `training/README.md`
 - Results: `docs/results.md`

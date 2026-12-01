@@ -80,16 +80,22 @@ We follow Scrum, as taught in CSE 115A:
 - **Every change goes through a reviewed pull request.** The PR template holds our Definition of Done.
 - **Team rules:** `docs/working-agreements.md` (being written in Sprint 1, see #13).
 
-## Roadmap (draft, to be confirmed in planning poker)
+## Roadmap and release
 
-| Sprint | Goal | Stories |
-|---|---|---|
-| 1 | Upload, browse and filter logs, plus project setup | #1, #2, setup #11–#17 |
-| 2 | Flag unusual logs and answer plain-English questions | #3, #4 |
-| 3 | Charts over time, accuracy reporting, root-cause summaries | #5, #6, #7 |
-| 4 | Second log format, custom charts, fine-tuned model | #8, #9, #10 |
+| Sprint | Goal | Stories | Outcome |
+|---|---|---|---|
+| 1 | Upload, browse and filter logs, plus project setup | #1, #2 | Accepted |
+| 2 | Flag unusual logs and answer plain-English questions | #3, #4 | Groundwork; stories finished in Sprint 3 |
+| 3 | Finish detection and answers, then the timeline | #3, #4, #5, #6, #7 | #3 and #4 accepted; #5–#7 finished in Sprint 4 |
+| 4 | Second log format, custom charts, fine-tuned model; release | #5–#10 | #5–#8 accepted; #9 and #10 in progress |
 
-Sprint 4 is the current sprint and ends with the release on November 29, 2026. Its kickoff guide, with the plan and starter prompts, is in [docs/sprint-4-kickoff.md](docs/sprint-4-kickoff.md). If time runs short, Story #10 is cut first, then Story #9.
+**v1.0 is planned for the end of Sprint 4 (Tuesday, December 1, 2026); it is not published yet.** Release documents:
+
+- [Release summary](docs/release-summary.md): stories and acceptance criteria, known problems, product backlog
+- [Release notes](docs/release-notes.md) and [release plan](docs/release-plan.md)
+- [User guide](docs/user-guide.md) and [demo script](docs/demo.md)
+- [Test plan](docs/test-plan.md) and [test report](docs/test-report.md)
+- Sprint plans and reports: [1](docs/sprints/sprint-1.md), [2](docs/sprints/sprint-2.md), [3](docs/sprints/sprint-3.md), [4](docs/sprints/sprint-4.md); [working agreements](docs/working-agreements.md) (Definition of Done, code style)
 
 **Out of scope for this release:** live streaming logs, user accounts, alerting.
 
@@ -141,6 +147,8 @@ docker compose build        # rebuild after changing a dependency
 
 **After adding a dependency** to `backend/requirements.txt` or `frontend/package.json`, run `docker compose build` — dependencies are installed into the image, not the bind mount.
 
+**Frontend exits with "Cannot find package" after pulling?** The `frontend-node-modules` volume keeps the dependencies from when it was first created, even after a rebuild. Refresh it with `docker compose run --rm --no-deps frontend npm ci`, then `docker compose up -d frontend`.
+
 **Ports 5173, 8000 or 9200 already in use?** Stop whatever is holding them, or change the host side of the mapping in `docker-compose.yml` (the `"127.0.0.1:8000:8000"` form is `host:container`, so edit the first number only).
 
 ### Create the anomaly model (needed before your first upload)
@@ -158,7 +166,29 @@ Then download `HDFS_v1.zip` from [Loghub on Zenodo](https://zenodo.org/records/8
 python training/export_lookup_model.py   # writes models/baseline_lookup.json (a few minutes the first time)
 ```
 
-Docker Compose mounts `./models` into the backend, so no restart is needed: the next upload loads the file. Without Docker, a relative `MODEL_PATH` is read from the repository root, so the default works from any directory; set an absolute path to use another file.
+Docker Compose mounts `./models` into the backend, so no restart is needed: the next upload loads the file. Without Docker, a relative `MODEL_PATH` is read from the repository root, so the default works from any directory; set an absolute path to use another file. BGL log files are scored with a second model file, `models/bgl_lookup.json` (`BGL_MODEL_PATH`), made by `python training/export_bgl_lookup_model.py` (from #183, US-8-T-3); a BGL upload returns the same "anomaly model is not available" error until it exists, and HDFS uploads don't need it.
+
+### Ask questions (needs a Claude API key)
+
+The question box calls the Claude API, so it needs your own key. Docker Compose reads it from `.env`, which Git ignores:
+
+```bash
+cp .env.example .env     # then set ANTHROPIC_API_KEY=... in .env
+docker compose up        # or `docker compose up -d --force-recreate backend` if it is already running
+```
+
+`LLM_MODEL` is optional; leave it empty for the default (`claude-haiku-5-5`). Without a key, everything except asking a question works. Never commit `.env` or paste a key into code or chat.
+
+### Ask with our fine-tuned model (optional)
+
+The question box has a **Query model** selector: the API model (default) or our own fine-tuned model (Story 10). Our model writes only the search query; the API model still words the answer. It runs on your machine, outside Docker, so it can use the Mac's GPU:
+
+```bash
+pip install -r training/requirements-serve.txt   # torch, transformers, peft
+python training/serve_query_model.py --host 0.0.0.0   # reads HF_TOKEN from .env the first time
+```
+
+The first start downloads about 3 GB. When it prints `Serving ... on http://0.0.0.0:8001/v1`, choose **Our fine-tuned model** in the question box. If it isn't running, asking with it says the language model is unavailable and offers to switch back.
 
 ### Running without Docker
 

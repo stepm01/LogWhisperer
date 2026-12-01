@@ -50,9 +50,26 @@ services:
       # Anomaly model file (#62). Not in Git: create it with
       # `python training/export_lookup_model.py`. Uploads fail without it.
       MODEL_PATH: /models/baseline_lookup.json
+      # BGL anomaly model file (US-8-T-4), used for uploads detected as BGL. Not in
+      # Git: create it with `python training/export_bgl_lookup_model.py`.
+      BGL_MODEL_PATH: /models/bgl_lookup.json
       # Accuracy report for the Accuracy page (US-6-T-6), written by
       # `python -m eval.report`. A missing file means "No accuracy report yet."
       ACCURACY_REPORT_PATH: /eval/results/latest_report.json
+      # Question box (#69, #115). Compose fills these from your .env (see
+      # .env.example), so no key is ever written here. An empty ANTHROPIC_API_KEY
+      # is fine for browsing, but asking a question then fails. An empty
+      # LLM_MODEL means the app's default model.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      # Our fine-tuned query model for "model": "ours" (US-10-T-3). It runs on the
+      # host, not in Docker, so the Mac's GPU can be used:
+      #   python training/serve_query_model.py --host 0.0.0.0
+      # Asking with "ours" while it isn't running gets "The language model is unavailable."
+      QUERY_MODEL_URL: http://host.docker.internal:8001
+    extra_hosts:
+      # Lets Linux resolve host.docker.internal too (Docker Desktop already does).
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -73,6 +90,8 @@ services:
       # Read by the browser on the host, not inside this container, so it must
       # be a host-resolvable URL. "http://backend:8000" would not resolve.
       VITE_API_URL: http://localhost:8000
+      # Shows the "Query model" selector in the question box (US-10-T-4, US-10-T-3).
+      VITE_ASK_MODEL_SELECTION: "true"
     ports:
       - "127.0.0.1:5173:5173"
     volumes:

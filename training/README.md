@@ -8,7 +8,7 @@ Everyone trains from the **same code** on the **same data split**. Each run is a
 
 ```mermaid
 flowchart LR
-    A[Shared code + config<br/>in this repo] --> B[Your training run<br/>Colab, Kaggle or RunPod]
+    A[Shared code + config<br/>in this repo] --> B[Your training run<br/>Colab or Kaggle]
     S[Fixed data split<br/>training/splits/] --> B
     B --> C[Scores<br/>Weights & Biases]
     B --> D[Model file<br/>Hugging Face]
@@ -107,7 +107,36 @@ python training/pairs.py                  # writes training/pairs/
 - **What's left out:** anything that repeats the evaluation set (`eval/questions_v*.jsonl`) or a prompt example: the same words, the same answer, the same block or the same query. Otherwise #154's comparison would be inflated. `report.json` lists every excluded or dropped pair and why.
 - **Format:** one JSON line per pair. `messages` holds the app's system prompt, the same user message the app sends, and the target answer, which has the fields of `GeneratedQuery`. Each template's last phrasing goes to `validation.jsonl` and the rest to `train.jsonl`, so validation uses wording the model hasn't seen.
 - **Same sample, same files:** rerunning gives byte-identical pair files. The command stops with exit code 1 and writes nothing if the sample's SHA-256 is wrong, OpenSearch can't be reached, or fewer than 100 pairs are verified.
-- **Not yet:** more pairs written by the API model and checked the same way (decision §6). That waits for the fine-tuning budget cap (#137).
+- **Not yet:** more pairs written by the API model and checked the same way (decision §6). The budget cap for these API calls is $5 (#137).
+
+## Fine-tuning the question model (#151)
+
+Story 10 trains a small open model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with LoRA to write the OpenSearch queries the API model writes today, using the pairs above. It runs on a free Kaggle or Colab T4 GPU. Our GitHub repo is private, so the notebook gets the script, config and pairs from the team's private Hugging Face repo.
+
+1. **Upload the bundle** (laptop, `HF_TOKEN` in `.env`):
+   ```bash
+   python training/finetune.py bundle --config training/configs/query_lora_qwen25_coder_1p5b.yaml
+   ```
+   It uploads `finetune.py`, the config, `requirements-finetune.txt` and the two pair files to `bundles/<run_name>/`.
+2. **Train** with `training/kaggle_finetune.ipynb` on Kaggle (or Colab):
+   - Upload the notebook to Kaggle.
+   - Turn on a T4 GPU and Internet.
+   - Add `HF_TOKEN` and `WANDB_API_KEY` as notebook secrets.
+   - Run all cells; one run takes about 15–30 minutes.
+   - Only the answer part of each pair is learned; the prompt is masked.
+   - The run logs to W&B, then uploads `<run_name>/` to Hugging Face. That folder holds the adapter, `predictions.jsonl` (the model's answers to the 32 validation questions) and `metrics.json` (losses, GPU name, GPU hours).
+3. **Score** (laptop, OpenSearch running):
+   ```bash
+   python training/score_finetune.py --run query-lora-qwen25-coder-1p5b-v1
+   ```
+   Each answer is checked the way `pairs.py` checks a pair. It reports three rates, overall and per answer type:
+   - valid JSON;
+   - passes `guard_query`;
+   - right answer.
+
+   It writes `training/results/<run_name>_validation.json`. Record the rates and GPU hours in `docs/results.md`.
+
+`requirements-finetune.txt` is only for the GPU notebook; CI and the tests don't need it.
 
 ## FAQ
 
@@ -167,15 +196,14 @@ Suggested split (the team confirms in sprint planning):
 | Job | Where | Why |
 |---|---|---|
 | Anomaly detector (baseline, small sequence models) | Google Colab or Kaggle (free) | Small models; minutes to train |
-| Fine-tuning a language model (Sprint 4) | RunPod or another paid GPU | Needs a real GPU for hours |
+| Fine-tuning the question model (#151) | Kaggle (preferred) or Google Colab (free) | A ~1.5B model with LoRA fits a free T4 GPU; one run takes well under an hour |
 
-As far as we know, Kaggle gives about 30 free GPU hours per week. Check current limits.
+As far as we know, Kaggle gives about 30 free GPU hours per week and Colab's free GPU sessions can disconnect. Check current limits. We don't rent GPUs: the budget cap is $0 for GPUs and $5 for API calls (#137).
 
-### Rules for RunPod
+### Rules for free GPU notebooks
 
-- **Stop your pod when you're done.** It bills every hour it's running, even when idle.
-- **Upload the model to Hugging Face before you terminate the pod.** Files on a pod are deleted when it's terminated, unless you pay for a storage volume.
-- **Stay inside the team budget.** Agree on a cap before Sprint 4 and track spending in `docs/results.md`.
+- **Upload the model to Hugging Face before the session ends.** Kaggle and Colab delete a session's files when it stops.
+- **Stay inside the team budget.** Record every run, with its GPU hours, in `docs/results.md`, even though the GPU is free.
 - **Never put API keys in code or configs.** Use environment variables or a `.env` file, which is git-ignored.
 
 ### My run's score doesn't match someone else's. Why?

@@ -1,0 +1,9 @@
+# Fine-tuning the question model on a GPU notebook (#151): training/kaggle_finetune.ipynb.
+# Not needed for CI or the other training scripts. Kaggle and Colab already have torch
+# with CUDA, so it isn't listed here; install torch yourself anywhere else.
+transformers>=4.56,<6
+peft>=0.13,<1
+accelerate>=1.0,<2
+huggingface_hub>=0.26
+wandb>=0.18
+PyYAML>=6.0,<7

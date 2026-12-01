@@ -30,7 +30,7 @@ class FlagsE11:
 
 @pytest.fixture
 def scorer() -> Mock:
-    return Mock(side_effect=lambda lines: score_blocks(lines, FlagsE11()))
+    return Mock(side_effect=lambda _log_format, lines: score_blocks(lines, FlagsE11()))
 
 
 @pytest.fixture

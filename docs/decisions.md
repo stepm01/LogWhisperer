@@ -85,7 +85,7 @@ Contracts (data shapes, API) live in [`AGENTS.md`](../AGENTS.md); this file expl
 **Decision:**
 - Everyone trains from the same code and the same fixed data splits. Each run is a separate experiment; nobody trains on top of a teammate's model.
 - Scores go to Weights & Biases. Model files go to a private Hugging Face repo, never Git.
-- **Compute:** Colab or Kaggle (free) for anomaly models. RunPod only for Sprint 4 fine-tuning, with a team budget cap agreed beforehand.
+- **Compute:** Colab or Kaggle (free) for anomaly models and for the Sprint 4 fine-tuning (#151). A ~1.5B model with LoRA fits a free T4 GPU, so there is no need to pay for one. Budget cap: $0 for GPUs and $5 for API calls (Product Owner, 2026-11-23, #137; this replaces the earlier plan to rent RunPod).
 
 **Why:** Separate runs on fixed splits make results comparable and let people work in parallel. Full guide: [`training/README.md`](../training/README.md).
 

@@ -1,4 +1,4 @@
-import type { AskResponse, LogLine } from '../api'
+import { ApiError, type AskModel, type AskResponse, type LogLine } from '../api'
 
 const DEMO_LINE: Omit<LogLine, 'file_id'> = {
   line_no: 1,
@@ -37,9 +37,15 @@ function waitForMock(signal?: AbortSignal): Promise<void> {
  * Development-only POST /api/ask fixture. Special words exercise every UI state:
  * "cpu" is unsupported, "unknown" has no match, and "errors" is an exact zero.
  */
-export async function mockAsk(fileId: string, question: string, signal?: AbortSignal): Promise<AskResponse> {
+export async function mockAsk(
+  fileId: string, question: string, signal?: AbortSignal, selection: AskModel = 'api',
+): Promise<AskResponse> {
   await waitForMock(signal)
   const normalized = question.toLowerCase()
+  const model = selection === 'ours' ? 'mock-fine-tuned-query' : 'mock-ask-v1'
+  if (selection === 'ours' && normalized.includes('unavailable')) {
+    throw new ApiError(502, 'The language model is unavailable.')
+  }
 
   if (normalized.includes('cpu')) {
     return {
@@ -47,7 +53,7 @@ export async function mockAsk(fileId: string, question: string, signal?: AbortSi
       answer: 'CPU usage is not present in the uploaded log.',
       query: null,
       lines: [],
-      model: 'mock-ask-v1',
+      model,
       took_ms: 300,
     }
   }
@@ -58,7 +64,7 @@ export async function mockAsk(fileId: string, question: string, signal?: AbortSi
       answer: "I don't know.",
       query: { size: 20, query: { bool: { filter: [{ term: { file_id: fileId } }] } } },
       lines: [],
-      model: 'mock-ask-v1',
+      model,
       took_ms: 300,
     }
   }
@@ -73,7 +79,7 @@ export async function mockAsk(fileId: string, question: string, signal?: AbortSi
         query: { bool: { filter: [{ term: { file_id: fileId } }, { term: { level: 'ERROR' } }] } },
       },
       lines: [],
-      model: 'mock-ask-v1',
+      model,
       took_ms: 300,
     }
   }
@@ -87,7 +93,7 @@ export async function mockAsk(fileId: string, question: string, signal?: AbortSi
       sort: [{ line_no: 'asc' }],
     },
     lines: [{ ...DEMO_LINE, file_id: fileId }],
-    model: 'mock-ask-v1',
+    model,
     took_ms: 300,
   }
 }
