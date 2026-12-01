@@ -1,8 +1,9 @@
 # Sprint 4 sprint review and retrospective
 
-**When:** Tuesday 2026-12-01, 5:00 pm Pacific — release day. Tuesday is not one
-of our standing stand-up slots (Mon/Wed/Fri), so confirm it in Slack by Monday
-morning or move it to Monday 2026-11-30 at the usual time.
+**When:** held on Monday 2026-11-30, brought forward from Tuesday 2026-12-01 so
+the team could wrap up before the Wednesday 2026-12-02 presentation. The record
+of what was decided is in
+[sprint-4-scrum.md](sprint-4-scrum.md#sprint-review-record).
 **Where:** the usual meeting link, cameras on (`docs/working-agreements.md`).
 **Who:** all five. Stepan accepts or rejects as Product Owner; Stanley runs both
 halves as Scrum Master.
@@ -74,10 +75,14 @@ Everyone writes under three headings: **kept it moving**, **got in the way**,
 **Facts on the table before anyone talks.** These were read from GitHub on
 2026-11-29 and are measured, not opinions:
 
-1. **Four sprints, zero stand-ups and zero retrospectives on record.** Every
-   Scrum Master set up the templates; none of us filled them in. The working
-   agreements say "there is no formal penalty for missing a stand-up," and that
-   sentence predicted the outcome exactly.
+1. **Four sprints, and not one stand-up written down while it happened.** Every
+   Scrum Master set up the templates; none of us filled them in during a
+   meeting. Sprint 4's notes exist only because they were reconstructed from
+   merge history afterwards (docs/sprint-4-scrum.md), which recovers who shipped
+   what and loses the thing stand-ups are for: blockers named out loud, on the
+   day. Sprints 1 and 2 have no Scrum notes file at all and Sprint 3's is still
+   the blank template. The working agreements say "there is no formal penalty
+   for missing a stand-up," and that sentence predicted the outcome exactly.
 2. **Review coverage: 31 of 86 merged pull requests (36%)**, against a working
    agreement that nobody merges without an approval. Of 42 review events,
    Austin wrote 27 (64%), Stepan 8, Gantamir 5, Andre 2 and Stanley 0.
