@@ -105,7 +105,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 
 | Criterion | | Status |
 |---|---|---|
-| I can pick the field to group by | ❌ | Assigned for the rest of Sprint 4 (#147) |
+| I can pick the field to group by | ◐ | Backend `group_by` merged and tested (#195, scenario 11); the chart picker isn't built |
 | I can pick line or bar chart | ◐ | Built in #186, waiting for review; not on the tested candidate |
 | I can pick the time bucket size | ◐ | Built in #186, waiting for review; not on the tested candidate |
 | My choices persist while I use the app | ❌ | Assigned for the rest of Sprint 4 (#149) |
@@ -140,7 +140,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 
 | Item | Source | Priority |
 |---|---|---|
-| Anything from Story 9 that isn't finished and accepted by December 1: group by (#147 / #195), chart settings (#148 / #186), saved chart choices (#149) | Story 9 | Could |
+| Anything from Story 9 that isn't finished and accepted by December 1: a group-by picker on the chart (the backend is merged in #195), chart settings (#148 / #186), saved chart choices (#149) | Story 9 | Could |
 | Retrain our model with time and yes/no questions to close the gap with the API model (33/65 vs 64/65) | Known problem 11 | Could |
 | Fix the BGL end-of-minute time filter | Known problem 1 | Should |
 | Raise BGL recall: train on more recent data or add a sequence model | Known problem 2 | Should |

@@ -1,6 +1,6 @@
 # v1.0 release notes
 
-Planned release date: Tuesday, December 1, 2026 (end of Sprint 4). **Not published yet.** Last tested candidate: `main` at `d0e9cb7`, with its checks in the [test report](test-report.md); the final candidate is retested before publishing. Prepared by Austin for #155; updated November 29 and 30 with the merged scope. Story 10 merged after that candidate (#182 and #192, November 30) and is retested with the final candidate.
+Planned release date: Tuesday, December 1, 2026 (end of Sprint 4). **Not published yet.** Last tested candidate: `main` at `f0a0580` (November 30, after #182, #192, #194 and #195), where all 11 system test scenarios pass, Story 10 included; see the [test report](test-report.md#system-test-scenarios-on-the-release-candidate). The first full check, on `d0e9cb7` (November 29), is kept in the same report. The final candidate is retested before publishing. Prepared by Austin for #155; updated November 29 and 30 with the merged scope.
 
 ## What's in v1.0
 
@@ -15,7 +15,7 @@ LogWhisperer reads a system log, flags what looks unusual, and answers questions
 - **BGL logs (Story 8):** BGL is parsed, matched to 120 event templates, scored per node, and shown with BGL's own levels and "Unusual nodes".
 - **Our fine-tuned model (Story 10):** the question box's **Query model** selector can use our own fine-tuned model (Qwen2.5-Coder-1.5B + LoRA) to write the query, run on your machine with `training/serve_query_model.py`. The API model stays the default: on the 65 evaluation questions it scored 64/65 and ours 33/65, at about a third of the cost.
 
-Story 9 (custom charts) is still in progress: #195 and #186 are in review and #149 hasn't started. It will be listed here only if it is merged, checked on the final candidate and accepted. See the [release summary](release-summary.md).
+Story 9 (custom charts) is partial: its backend grouping (#195, `group_by` on the histogram) is merged and passed system test scenario 11 on `f0a0580`. The chart controls (#186) are in review and saved chart choices (#149) haven't started, so the story isn't shipped yet. It will be listed here only if it is merged, checked on the final candidate and accepted. See the [release summary](release-summary.md).
 
 ## Results
 

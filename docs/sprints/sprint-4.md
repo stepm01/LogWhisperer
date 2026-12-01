@@ -41,7 +41,7 @@
 | #145 | Task 8.4 – Score BGL uploads for anomalies in the backend | Gantamir | 3 h | Done 2026-11-29 |
 | #146 | Task 8.5 – Make the log view work for BGL files | Stanley | 2 h | Done 2026-11-29 |
 | #184 | Task 8.6 – Lookup rule v2 for BGL: ignore unseen events, cap counts | Stepan | 3 h | Done 2026-11-29 |
-| #147 | Task 9.1 – Group the histogram by a chosen field | Gantamir | 3 h | In review (#195) |
+| #147 | Task 9.1 – Group the histogram by a chosen field | Gantamir | 3 h | Done 2026-11-30 (#195) |
 | #148 | Task 9.2 – Chart settings: group by, line or bar, bucket size | Stepan | 4 h | In review (#186) |
 | #149 | Task 9.3 – Keep chart choices while using the app | Austin | 2 h | Open |
 | #150 | Task 10.1 – Training pairs: questions to verified OpenSearch queries | Stanley | 4 h | Done 2026-11-20 |
@@ -91,7 +91,7 @@
 
 **Not finished.**
 
-- **Story 9:** #195 (group by, Gantamir) is waiting for review. #186 (bucket size, lines or bars, and a flagged-block strip) has Stanley's review and needs Austin's OK, because it changes the flagged markers his US-5-T-3 task specified. #149 (Austin) hasn't started.
+- **Story 9:** the backend grouping (#195, Gantamir) merged on November 30 and passed its system test. #186 (bucket size, lines or bars, and a flagged-block strip) has Stanley's review and needs Austin's OK, because it changes the flagged markers his US-5-T-3 task specified. #149 (Austin) hasn't started.
 
 **Review bottleneck.** On November 28, nine pull requests were waiting for review or merge. Most were reviewed and merged on November 29.
 
