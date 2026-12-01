@@ -39,8 +39,11 @@ Product Owner must accept the release before a v1.0 tag is published.
   quality separately. Do not use BGL_2k as the final detector-quality result.
 - [ ] Check the BGL subsecond range boundary described below.
 - [ ] If #186 is included, exercise the bucket-size and line/bar controls
-  with the BGL screens. Record Story 9 as partial and app integration of the
-  trained model as backlog.
+  with the BGL screens. Record Story 9 as partial unless #195, #186 and #149
+  are all merged and accepted.
+- [ ] Story 10 was accepted on November 30 (#10). On the final candidate, ask
+  one question with **Our fine-tuned model** while
+  `training/serve_query_model.py` runs, and one with the API model.
 - [ ] Replace README placeholders and reconcile its scope/results/setup with
   accepted merged evidence; use the 65-question target from #137 where relevant.
 - [ ] Rehearse [demo.md](demo.md), then fill its rehearsal record.

@@ -17,7 +17,7 @@ The plan was set at the start of the project (README roadmap) and adjusted in ea
 | 1 | 1 Upload and browse, 2 Filter; project setup | 8 | Both accepted ([report](sprints/sprint-1.md)) |
 | 2 | 3 Unusual sequences flagged, 4 Ask in plain English | 16 | Groundwork done; both stories carried over ([report](sprints/sprint-2.md)) |
 | 3 | 3, 4 (carry-over); 5 Errors and anomalies over time, 6 Accuracy, 7 Root-cause summary | 31 | 3 and 4 accepted; 5–7 carried over ([report](sprints/sprint-3.md)) |
-| 4 | 5–7 (carry-over); 8 Second log format, 9 Custom charts, 10 Fine-tuned model | 36 | 5–8 accepted on Nov 29; 9 and 10 in progress ([report](sprints/sprint-4.md)) |
+| 4 | 5–7 (carry-over); 8 Second log format, 9 Custom charts, 10 Fine-tuned model | 36 | 5–8 accepted on Nov 29, 10 on Nov 30; 9 in progress ([report](sprints/sprint-4.md)) |
 
 Total backlog for the release: 10 stories, 60 points.
 
@@ -32,6 +32,8 @@ Total backlog for the release: 10 stories, 60 points.
 If time runs short, **cut Story 10 first, then Story 9** ([decisions.md §1](decisions.md)). **November 25 plan:** Story 9 would ship partially (line or bar and bucket size in #186), with group by and saved choices moved to the backlog.
 
 **v1.0 scope as of November 29:** Sprint 4 runs until Tuesday, December 1, so Stories 9 and 10 continue. #147 (group by) and #149 (keep chart choices) are assigned again. Nothing from Story 9 is shipped until #186 merges and is checked on a new release candidate. For Story 10, the model selector is merged (#187) and serving our model is in review (#192); the comparison on the evaluation set (#154) is running. A story that isn't finished and accepted by then is listed as not shipped in the release summary.
+
+**Update November 30:** Story 10 was accepted after #182 (fine-tune) and #192 (serve our model) merged; the comparison is in [results](results.md#our-model-vs-the-api-model) (#193). The release candidate is now `main` at `f0a0580`, where all 11 system test scenarios pass ([test report](test-report.md#system-test-scenarios-on-the-release-candidate)). Story 9's backend grouping (#195) is merged and was tested there; its chart controls (#186, in review) and saved chart choices (#149, not started) are still pending, so Story 9 is partial unless both merge and it is accepted.
 
 ## Release criteria
 
