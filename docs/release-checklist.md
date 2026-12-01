@@ -16,7 +16,7 @@ Product Owner must accept the release before a v1.0 tag is published.
 | Required README corrections | Added: how to refresh the `frontend-node-modules` volume after dependency changes |
 | Sample hashes and configured model names | `hdfs_demo.log` `f214240d…`; `lookup-rule-hdfs-v1`, `lookup-rule-bgl-v2`, `claude-haiku-5-5` |
 | Upload/browse/filter/anomaly/timeline/question results | Pass: 24 of 24 end-to-end checks ([test report §2](test-report.md#2-end-to-end-checks-on-real-data)) |
-| BGL and timeline-option checks, if accepted scope includes them | BGL pass (3,091 of 7,047 nodes flagged). Timeline options are in #186, not on `main` yet |
+| BGL and timeline-option checks, if accepted scope includes them | BGL pass (3,091 of 7,047 nodes flagged). Timeline options (#186) pass on `86f8e2a` (scenario 12) |
 | Evidence, failures and linked fixes | [test-report.md](test-report.md); stale frontend volume (README fix); BGL end-of-minute filter (known problem) |
 
 ## Preparation and verification
@@ -38,7 +38,7 @@ Product Owner must accept the release before a v1.0 tag is published.
   parser/matcher/detector/UI handoffs. Record matching coverage and detector
   quality separately. Do not use BGL_2k as the final detector-quality result.
 - [ ] Check the BGL subsecond range boundary described below.
-- [ ] If #186 is included, exercise the bucket-size and line/bar controls
+- [x] If #186 is included, exercise the bucket-size and line/bar controls
   with the BGL screens. Record Story 9 as partial unless #195, #186 and #149
   are all merged and accepted.
 - [ ] Story 10 was accepted on November 30 (#10). On the final candidate, ask

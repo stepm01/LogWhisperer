@@ -8,7 +8,7 @@
 **Release candidate:** `main` at `f0a0580` (November 30, 2026, after #182, #192, #194 and #195), with CI passing on all four jobs ([run 46540826133](https://github.com/stepm01/LogWhisperer/actions/runs/46540826133)).
 **How:** run by Stepan with Claude Code in a headless Chromium at 1440×900, clicking through the app like a user. Backend (uvicorn) and frontend (Vite) are from that commit, with OpenSearch 2.19.7 in Docker, `claude-haiku-5-5`, the model files `lookup-rule-hdfs-v1` and `lookup-rule-bgl-v2`, and our fine-tuned query model served locally by `training/serve_query_model.py`. Input files: `data/samples/hdfs_demo.log` (SHA-256 `f214240d…`) and `data/samples/bgl_demo.log` (`22ded835…`). Screenshots are in [docs/screenshots](screenshots/).
 
-**Result: 11 of 11 scenarios pass.** Story 9 is covered only for its merged backend part.
+**Result: 11 of 11 scenarios pass.** Story 9 is covered only for its merged backend part. Scenario 12 (Story 9's chart settings) was added after #186 merged and passes on the new candidate `86f8e2a`; see [below](#scenario-12-chart-settings-story-9-pass).
 
 ### Scenario 1: Upload and browse a log (Story 1): Pass
 1. Open `http://localhost:5173`. The page shows "Upload a log file".
@@ -50,7 +50,7 @@ With **Query model** set to **API model**:
 ### Scenario 9: BGL logs (Story 8): Pass
 1. Upload `bgl_demo.log`. **Expected:** detected as BGL and scored per node. **Actual:** Lines 100,000, Parsed 99,988, Not parsed 12; "Unusual nodes, 3,091 flagged" by `lookup-rule-bgl-v2`, with IDs like `bgl_node_R00-M1-N4-C:J08-U01`. The level filter shows INFO, WARNING, SEVERE, ERROR, FATAL and FAILURE ([screenshot](screenshots/11-bgl.png)).
 2. Ask "How many FATAL lines are in this file?" **Expected:** the same count as the FATAL level filter (20,653). **Actual:** "The file contains 20653 FATAL lines (lines 9776, 9777)."
-3. Known problem 5 seen: the timeline legend still says "Flagged blocks" on BGL files (fixed in #186, not merged).
+3. Known problem 5 seen: the timeline legend still said "Flagged blocks" on BGL files. On `86f8e2a` the legend says "Flagged nodes" (scenario 12).
 
 ### Scenario 10: Our fine-tuned model (Story 10): Pass
 1. On the `hdfs_demo.log` page, set **Query model** to **Our fine-tuned model**.
@@ -59,7 +59,17 @@ With **Query model** set to **API model**:
 
 ### Scenario 11: Group the chart's counts (Story 9, backend part only): Pass
 1. Request `GET /api/logs/histogram?file_id=<bgl>&group_by=event_id`. **Expected:** each bucket's groups add up to its total. **Actual:** 57 buckets of 6 h, 99,988 lines, top 10 events plus `other`, and every bucket adds up. The same holds for `component`, and for both values on HDFS (checked in the #195 review).
-2. The chart controls (#186) and kept choices (#149) aren't merged, so Story 9 is not accepted.
+2. On `f0a0580` the chart controls (#186) and kept choices (#149) weren't merged. The controls are checked in scenario 12.
+
+## Rechecked after #186 merged: `main` at `86f8e2a`
+
+**Candidate:** `main` at `86f8e2a` (November 30, after #186, #196 and #197; the code changes since `f0a0580` are the chart settings in #186), with CI passing on all four jobs ([run 46554585178](https://github.com/stepm01/LogWhisperer/actions/runs/46554585178)). Same setup as above.
+
+### Scenario 12: Chart settings (Story 9): Pass
+1. Upload `bgl_demo.log`. **Expected:** **Activity over time** shows **Bucket size** set to Auto and **Chart** set to Lines. **Actual:** "Per 6 hours", 57 buckets; the 39 buckets with flagged nodes show as a strip of amber cells, and the legend says "Flagged nodes (darker = more)".
+2. Set **Bucket size** to **1 day** and **Chart** to **Bars**. **Expected:** 15 daily buckets drawn as bars for Total, WARNING and FAILURE, with flagged nodes adding up to 3,091. **Actual:** "Per 1 day", 15 groups of bars, and 15 numbered diamonds (5, 384, … 18) that add up to 3,091, the same as **Unusual nodes**. `GET /api/logs/histogram?interval=1d` gives the same 15 buckets and 99,988 lines ([screenshot](screenshots/12-chart-settings-bgl.png)).
+3. Known problem 5 seen: the note under the chart still says "Flagged blocks are counted…" on a BGL file.
+4. Reload the page. The choices go back to Auto and Lines, because keeping them is #149 (not merged). So Story 9 meets 2 of its 4 criteria on this candidate.
 
 ## Unit tests on the release candidate
 
@@ -73,6 +83,8 @@ The tests are in `backend/tests/`, `training/tests/`, `eval/tests/`, `scripts/te
 | Frontend (`eslint`, `npm run build`, `npm test`) | Pass: 107 passed in 13 files |
 
 No test failed on the release candidate. The skipped test needs a dataset file that CI doesn't download.
+
+Rerun on `86f8e2a`: backend 737 passed, 1 skipped, `ruff` clean; frontend 119 passed in 14 files, ESLint and build pass. CI passed all four jobs on that commit.
 
 ---
 
@@ -191,6 +203,6 @@ The 3,091 flagged nodes match the v2 result recorded in [results.md](results.md)
 |---|---|---|
 | Stale `frontend-node-modules` Docker volume breaks the frontend after dependency changes | Medium (setup) | Workaround documented in the README; known problem 9 |
 | BGL end-of-minute time filter misses the last second's sub-second lines (from #176) | Low | Known problem 1; backlog |
-| Timeline flag markers overlap; BGL legend says "blocks" | Low (visual) | Fixed in #186, waiting for review |
+| Timeline flag markers overlap; BGL legend says "blocks" | Low (visual) | Fixed in #186 (merged November 30); the note under the BGL chart still says "blocks" (known problem 5) |
 
 No defect blocks a Must story.

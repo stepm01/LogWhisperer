@@ -35,6 +35,8 @@ If time runs short, **cut Story 10 first, then Story 9** ([decisions.md §1](dec
 
 **Update November 30:** Story 10 was accepted after #182 (fine-tune) and #192 (serve our model) merged; the comparison is in [results](results.md#our-model-vs-the-api-model) (#193). The release candidate is now `main` at `f0a0580`, where all 11 system test scenarios pass ([test report](test-report.md#system-test-scenarios-on-the-release-candidate)). Story 9's backend grouping (#195) is merged and was tested there; its chart controls (#186, in review) and saved chart choices (#149, not started) are still pending, so Story 9 is partial unless both merge and it is accepted.
 
+**Update November 30, evening:** #186 (bucket size, lines or bars, flagged strip) merged. The new candidate `main` at `86f8e2a` passed system test scenario 12 and every unit test. Story 9 now meets 2 of 4 criteria; saved chart choices (#149) are still open.
+
 ## Release criteria
 
 A release candidate on `main` ships when all of these hold:
