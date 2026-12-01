@@ -127,6 +127,26 @@ describe('Timeline bars at the edges', () => {
     expect(Math.min(...lefts)).toBeGreaterThanOrEqual(52)
     expect(Math.max(...rights)).toBeLessThanOrEqual(776 + 1e-9)
   })
+
+  it('US-9-T-2 AC4 never overlaps bar groups, even with 1,000 one-minute buckets and three series', () => {
+    const dense: HistogramResponse = {
+      interval: '1m',
+      buckets: Array.from({ length: 1000 }, (_, i) => ({
+        start: new Date(Date.UTC(2008, 10, 9, 20, i)).toISOString().slice(0, 19),
+        total: 10, levels: { INFO: 7, WARN: 2, ERROR: 1 }, flagged: 0,
+      })),
+    }
+    const { container } = render(<TimelineChart data={dense} kind="bar" />)
+    const bySeries = ['Total', 'WARN', 'ERROR'].map((label) => Array.from(screen.getByLabelText(`${label} bars`).querySelectorAll('rect'))
+      .map((rect) => [Number(rect.getAttribute('x')), Number(rect.getAttribute('x')) + Number(rect.getAttribute('width'))]))
+    bySeries.forEach((bars) => expect(bars).toHaveLength(1000))
+    // One group per bucket: from its first series' left edge to its last series' right edge.
+    const groups = bySeries[0].map((_, i) => [Math.min(...bySeries.map((bars) => bars[i][0])), Math.max(...bySeries.map((bars) => bars[i][1]))])
+    expect(groups[0][0]).toBeGreaterThanOrEqual(52)
+    expect(groups[groups.length - 1][1]).toBeLessThanOrEqual(776 + 1e-9)
+    groups.slice(1).forEach(([start], i) => expect(start).toBeGreaterThan(groups[i][1]))
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
+  })
 })
 
 describe('Flagged-blocks strip', () => {

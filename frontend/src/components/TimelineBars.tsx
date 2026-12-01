@@ -16,13 +16,18 @@ function TimelineBars({ buckets, series, x, y, slot, left, right }: {
   series: readonly BarSeries[]
   x: (bucket: HistogramBucket) => number
   y: (value: number) => number
-  /** Horizontal space per bucket; bars use 80% of it. */
+  /** Horizontal space per bucket; bars use at most 80% of it. */
   slot: number
   /** The plot's edges: the first and last buckets' bars are kept inside them. */
   left: number
   right: number
 }) {
-  const group = Math.max(series.length, slot * 0.8)
+  // A group never overlaps its neighbours, however many buckets there are. The
+  // first and last groups are pushed inward by half a group to stay inside the
+  // plot, so a group at most two thirds of the bucket spacing still leaves a gap.
+  const gaps = buckets.slice(1).map((bucket, index) => x(bucket) - x(buckets[index]))
+  const spacing = gaps.length ? Math.min(...gaps) : right - left
+  const group = Math.min(slot * 0.8, spacing * 2 / 3)
   const width = group / series.length
   const zero = y(0)
   return (
