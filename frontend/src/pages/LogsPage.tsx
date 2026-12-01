@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchFlaggedBlocks } from '../anomalies'
 import { getLogs, type AnomalyBlock, type LogsResponse, type UploadResponse } from '../api'
+import { DEFAULT_CHART_SETTINGS, readSavedChartSettings, saveChartSettings, writeChartSettings, type ChartSettings } from '../chartSettings'
 import AnomalyPanel from '../components/AnomalyPanel'
 import AskPanel from '../components/AskPanel'
 import FilterBar from '../components/FilterBar'
@@ -37,6 +38,12 @@ function updateParams(change: Partial<LogParams>) {
   replaceSearch(toSearchParams({ ...readParams(window.location.search), ...change }))
 }
 
+function replaceChartSettings(settings: ChartSettings) {
+  const params = new URLSearchParams(window.location.search)
+  writeChartSettings(params, settings)
+  replaceSearch(params)
+}
+
 interface ResultCountProps {
   total: number
   page: number
@@ -70,6 +77,22 @@ function LogsPage({ fileId }: { fileId: string }) {
   const search = useSearch()
   const params = readParams(search)
   const { page, pageSize, filters, block, flaggedOnly } = params
+  const savedChart = readSavedChartSettings()
+  const chartKind = params.chart?.kind ?? savedChart.kind ?? DEFAULT_CHART_SETTINGS.kind
+  const chartInterval = params.chart?.interval ?? savedChart.interval ?? DEFAULT_CHART_SETTINGS.interval
+  const needsChartParams = params.chart?.kind !== chartKind || params.chart?.interval !== chartInterval
+
+  // Materialize defaults and inherited choices so a copied link carries the visible settings.
+  useEffect(() => {
+    if (needsChartParams && window.location.search === search) {
+      replaceChartSettings({ kind: chartKind, interval: chartInterval })
+    }
+  }, [search, needsChartParams, chartKind, chartInterval])
+
+  function changeChart(settings: ChartSettings) {
+    saveChartSettings(settings)
+    replaceChartSettings(settings)
+  }
   const [result, setResult] = useState<Result | null>(null)
   const [flagged, setFlagged] = useState<Map<string, number> | undefined>(undefined)
   const [flaggedError, setFlaggedError] = useState(false)
@@ -86,11 +109,12 @@ function LogsPage({ fileId }: { fileId: string }) {
         ? 'flags-error'
         : `flags-${activeFlagged.size}`
     : 'flags-unused'
-  const key = `${search}#${attempt}#${flaggedKey}`
+  const tableSearch = toSearchParams({ ...params, chart: undefined }).toString()
+  const key = `${tableSearch}#${attempt}#${flaggedKey}`
 
   useEffect(() => {
     const controller = new AbortController()
-    const current = readParams(search)
+    const current = readParams(tableSearch)
     const flaggedBlockIds = [...(activeFlagged?.keys() ?? [])]
 
     if (current.flaggedOnly) {
@@ -112,7 +136,7 @@ function LogsPage({ fileId }: { fileId: string }) {
         setResult((previous) => ({ key, data: previous?.data ?? null, error: message }))
       })
     return () => controller.abort()
-  }, [fileId, search, key, activeFlagged, activeFlaggedError])
+  }, [fileId, tableSearch, key, activeFlagged, activeFlaggedError])
 
   // Flagged blocks mark lines on every page; the panel reports any error itself.
   useEffect(() => {
@@ -282,6 +306,8 @@ function LogsPage({ fileId }: { fileId: string }) {
       </div>
 
       <LogTimeline
+        settings={{ kind: chartKind, interval: chartInterval }}
+        onSettingsChange={changeChart}
         levels={fileLevels}
         unit={unitKind}
         range={{ start: filters.start, end: filters.end }}

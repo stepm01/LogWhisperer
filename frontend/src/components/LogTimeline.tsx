@@ -1,11 +1,9 @@
 import { useEffect, useId, useState } from 'react'
 import { getHistogram, MOCK_HISTOGRAM, type HistogramInterval, type HistogramQuery, type HistogramResponse } from '../api'
+import { DEFAULT_CHART_SETTINGS, INTERVAL_LABELS, INTERVALS, type ChartSettings } from '../chartSettings'
 import type { UnitKind } from '../levels'
 import TimelineChart from './TimelineChart'
 import type { TimelineRange } from '../timelineRange'
-
-const INTERVAL_LABELS = { '1m': '1 minute', '5m': '5 minutes', '15m': '15 minutes', '1h': '1 hour', '6h': '6 hours', '1d': '1 day' }
-const INTERVALS = Object.keys(INTERVAL_LABELS) as HistogramInterval[]
 
 interface Result {
   key: string
@@ -14,7 +12,7 @@ interface Result {
 }
 
 /** Request lifecycle is independent of table pagination and never displays another query's results. */
-function LogTimeline({ query, unavailable, range, onSelectRange, onClearRange, levels, unit }: {
+function LogTimeline({ query, unavailable, range, onSelectRange, onClearRange, levels, unit, settings, onSettingsChange }: {
   query: HistogramQuery | null
   unavailable?: string
   range?: TimelineRange
@@ -23,13 +21,15 @@ function LogTimeline({ query, unavailable, range, onSelectRange, onClearRange, l
   /** The levels this file has and what its scored units are called (#146). */
   levels?: string[]
   unit?: UnitKind
+  settings?: ChartSettings
+  onSettingsChange?: (settings: ChartSettings) => void
 }) {
   const heading = useId()
   const [result, setResult] = useState<Result | null>(null)
   const [attempt, setAttempt] = useState(0)
-  // Chart settings (US-9-T-2): kept while this page is open, whatever the filters do.
-  const [interval, setBucketSize] = useState<HistogramInterval | ''>('')
-  const [kind, setKind] = useState<'line' | 'bar'>('line')
+  const [localSettings, setLocalSettings] = useState<ChartSettings>({ kind: 'line', interval: '' })
+  const { kind, interval } = settings ?? localSettings
+  const changeSettings = onSettingsChange ?? setLocalSettings
   const queryKey = JSON.stringify(query && interval ? { ...query, interval } : query)
   const key = `${queryKey}#${attempt}`
 
@@ -61,18 +61,19 @@ function LogTimeline({ query, unavailable, range, onSelectRange, onClearRange, l
         <div className="timeline-controls">
           <label className="page-size">
             Bucket size
-            <select value={interval} onChange={(event) => setBucketSize(event.target.value as HistogramInterval | '')}>
+            <select value={interval} onChange={(event) => changeSettings({ kind, interval: event.target.value as HistogramInterval | '' })}>
               <option value="">Auto</option>
               {INTERVALS.map((value) => <option key={value} value={value}>{INTERVAL_LABELS[value]}</option>)}
             </select>
           </label>
           <label className="page-size">
             Chart
-            <select value={kind} onChange={(event) => setKind(event.target.value as 'line' | 'bar')}>
+            <select value={kind} onChange={(event) => changeSettings({ kind: event.target.value as ChartSettings['kind'], interval })}>
               <option value="line">Lines</option>
               <option value="bar">Bars</option>
             </select>
           </label>
+          {onSettingsChange && <button type="button" onClick={() => changeSettings(DEFAULT_CHART_SETTINGS)}>Reset chart</button>}
         </div>
       </div>
       {(range?.start || range?.end) && <p className="timeline-note" role="status">Selected range: {range.start ? range.start.replace('T', ' ') : 'Beginning of file'} – {range.end ? range.end.replace('T', ' ') : 'End of file'} UTC.</p>}
