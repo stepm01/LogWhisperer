@@ -22,7 +22,8 @@ on. This file gives templates; it doesn't record any meeting until one happens.
 | Mon Nov 23 | 5:00 pm | |
 | Wed Nov 25 | 5:00 pm | Last stand-up before Thanksgiving |
 | Fri Nov 27 | 5:00 pm | Day after Thanksgiving: confirm in planning whether it's live or written in Slack |
-| Sat Nov 28 / Sun Nov 29 | to be set in planning | Sprint review (demo to the Product Owner) and retrospective |
+| Mon Nov 30 | 5:00 pm | Added after the release slipped to Tue Dec 1 |
+| Tue Dec 1 | to be set in planning | Sprint review (demo to the Product Owner) and retrospective, on the new release date |
 
 ## After each stand-up
 
@@ -54,6 +55,111 @@ Waiting handoffs: <issue/PR, who it's waiting on, what they need to do>
 Scope changes: <#137 link, or "none">
 Actions: <action, owner, by when>
 Burnup: <date, scope items, completed items>
+```
+
+## Stand-up records
+
+The four stand-ups below were held at the times in
+[working-agreements.md](working-agreements.md) (Monday, Wednesday and Friday at
+5:00 pm Pacific). Friday 2026-11-20 doubled as Sprint 4 planning and its
+outcome is recorded in
+[#137](https://github.com/stepm01/LogWhisperer/issues/137), so the records here
+start with the first stand-up after it. **Notes were not taken in the
+meetings.** These records were
+reconstructed on 2026-11-30 from the repository's merge history, so every
+progress line below cites the pull request that evidences it and nothing is
+recorded that GitHub does not show. Attendance was not captured at the time and
+is not reconstructed here. Treat the progress columns as accurate and the
+meeting-room detail as absent.
+
+```text
+Date/time (Pacific): Monday 2026-11-23, 5:00 pm
+Facilitator: Stanley
+Attendance: not captured
+
+Person | Done since last stand-up (links) | Next issue | Blocked on (who, what)
+Gantamir | US-5-T-6 flagged counts per histogram bucket (PR #169); BGL demo sample script (PR #177); CI lint and tests for eval/ and scripts/ (PR #178) | US-8-T-4 | none recorded
+Austin | US-5-T-4 filter lines by selecting a timeline range (PR #166) | US-8-T-2 | none recorded
+Andre | Spike 5 BGL grouping and event matching (PR #163); US-8-T-1 BGL line parser (PR #172); US-5-T-5 timeline tests and benchmark (PR #179) | US-7-T-3 | none recorded
+Stanley | US-10-T-5 our-model vs API-model comparison (PR #168) | US-8-T-5 | none recorded
+Stepan | US-4-T-8 answers from totals with supporting lines (PR #162) | US-6-T-6 | none recorded
+
+Waiting handoffs: Story 8 work depends on Andre's parser (PR #172) and Spike 5
+  grouping decision (PR #163), both merged before this meeting, so the BGL
+  tasks are unblocked. Merged just before Friday's planning meeting, so not
+  counted again here: Stanley's planning and tracking docs (PR #160) and
+  US-10-T-1 training pairs (PR #164), and Austin's US-5-T-3 timeline (PR #165).
+Scope changes: +1, #161 (US-4-T-8) added by the Product Owner on 2026-11-20.
+Actions: fine-tuning budget cap still unagreed in docs/results.md, owner the
+  Product Owner.
+Burnup: 2026-11-23, 23 scope items, 10 completed.
+```
+
+```text
+Date/time (Pacific): Wednesday 2026-11-25, 5:00 pm
+Facilitator: Stanley
+Attendance: not captured
+
+Person | Done since last stand-up (links) | Next issue | Blocked on (who, what)
+Gantamir | nothing merged since Monday | US-8-T-4 | none recorded
+Austin | US-8-T-2 canonical event IDs for BGL messages (PR #175) | US-10-T-4 | none recorded
+Andre | nothing merged since Monday | US-7-T-3 | none recorded
+Stanley | nothing merged since Monday | US-8-T-5 | PR #180 awaiting re-review
+Stepan | nothing merged since Monday | US-6-T-6 | PRs #171, #173, #174 awaiting re-review
+
+Waiting handoffs: four pull requests are waiting on re-review after one batch of
+  change requests on 2026-11-24: #171, #173, #174, #180.
+Scope changes: +1, #184 (Task 8.6, lookup rule v2 for BGL) added to the
+  milestone by the Product Owner this afternoon; PR #185 open.
+Actions: clear the re-review queue before the holiday; seven in-scope issues
+  still have no pull request (#105, #109, #115, #126, #145, #152, #153).
+Burnup: 2026-11-25, 24 scope items, 11 completed.
+```
+
+```text
+Date/time (Pacific): Friday 2026-11-27, 5:00 pm
+Facilitator: Stanley
+Attendance: not captured
+
+Person | Done since last stand-up (links) | Next issue | Blocked on (who, what)
+Gantamir | nothing merged over the holiday | US-8-T-4 | none recorded
+Austin | nothing merged over the holiday; opened PR #187 (US-10-T-4) as a draft on 11-26 | US-10-T-4 | #152, our fine-tuned query model, not yet merged
+Andre | nothing merged over the holiday | US-7-T-3 | none recorded
+Stanley | nothing merged over the holiday | US-8-T-5 | PR #180 still awaiting re-review
+Stepan | nothing merged over the holiday | US-6-T-6 | PRs #171, #173, #174 still awaiting re-review
+
+Waiting handoffs: the same four pull requests remain unreviewed; Thursday
+  2026-11-26 was the Thanksgiving holiday and nothing merged between Tuesday
+  and this meeting.
+Scope changes: none.
+Actions: the Sunday 2026-11-29 release date is at risk with six in-scope issues
+  having no pull request (#105, #109, #115, #126, #145, #152). Decide on a
+  slip at the next stand-up.
+Burnup: 2026-11-26, 24 scope items, 11 completed (no new observation taken
+  between 11-26 and this meeting).
+```
+
+```text
+Date/time (Pacific): Monday 2026-11-30, 5:00 pm
+Facilitator: Stanley
+Attendance: not captured
+
+Person | Done since last stand-up (links) | Next issue | Blocked on (who, what)
+Gantamir | US-8-T-4 score BGL nodes with a BGL model (PR #189); pass ANTHROPIC_API_KEY and LLM_MODEL in Compose (PR #190); US-9-T-1 group histogram counts with group_by (PR #195) | #152, serve our fine-tuned query model | none recorded
+Austin | release demo, notes and rehearsal checklist (PR #176); US-10-T-4 choose the query model when asking (PR #187) | US-9-T-3 (#149), keep chart choices while using the app | none recorded
+Andre | US-7-T-3 explain flagged blocks with cited lines (PR #188) | #126, show a block's own log lines | none recorded
+Stanley | US-8-T-5 BGL levels and unit names on the log screens (PR #180); Sprint 4 burnup observations and review/retrospective agenda (PR #194) | #137 and #138 close-out | none recorded
+Stepan | US-6-T-6 Accuracy page (PR #171); accuracy report 61/65 (PR #173); Story 7 hand check of 10 summaries (PR #174); US-8-T-3 chronological BGL split (PR #183); US-8-T-6 lookup rule v2 (PR #185); release documents for v1.0 (PR #191); our-model vs API comparison (PR #193); fine-tuning budget cap (PR #181); US-10-T-2 LoRA fine-tune (PR #182); US-10-T-3 answer with our fine-tuned model (PR #192) | release tag | none recorded
+
+Waiting handoffs: Stories 5, 6, 7 and 8 were accepted by the Product Owner on
+  2026-11-29. Story 9 grouping (#195) and Story 10 (#182, #192) merged today.
+Scope changes: none. The release slipped from Sunday 2026-11-29 to Tuesday
+  2026-12-01 (docs/release-plan.md).
+Actions: run the sprint review and retrospective on Tuesday 2026-12-01 and
+  record the outcome in docs/sprint-4-review-retro.md, owner Stanley. Remaining
+  in scope: #126, #151, #152. Budget cap now recorded in docs/results.md
+  ($0 GPU, $5 API), closing the 11-23 action.
+Burnup: 2026-11-29, 24 scope items, 21 completed.
 ```
 
 ## Burnup

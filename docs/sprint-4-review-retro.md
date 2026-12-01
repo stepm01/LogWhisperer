@@ -74,10 +74,14 @@ Everyone writes under three headings: **kept it moving**, **got in the way**,
 **Facts on the table before anyone talks.** These were read from GitHub on
 2026-11-29 and are measured, not opinions:
 
-1. **Four sprints, zero stand-ups and zero retrospectives on record.** Every
-   Scrum Master set up the templates; none of us filled them in. The working
-   agreements say "there is no formal penalty for missing a stand-up," and that
-   sentence predicted the outcome exactly.
+1. **Four sprints, and not one stand-up written down while it happened.** Every
+   Scrum Master set up the templates; none of us filled them in during a
+   meeting. Sprint 4's notes exist only because they were reconstructed from
+   merge history afterwards (docs/sprint-4-scrum.md), which recovers who shipped
+   what and loses the thing stand-ups are for: blockers named out loud, on the
+   day. Sprints 1 and 2 have no Scrum notes file at all and Sprint 3's is still
+   the blank template. The working agreements say "there is no formal penalty
+   for missing a stand-up," and that sentence predicted the outcome exactly.
 2. **Review coverage: 31 of 86 merged pull requests (36%)**, against a working
    agreement that nobody merges without an approval. Of 42 review events,
    Austin wrote 27 (64%), Stepan 8, Gantamir 5, Andre 2 and Stanley 0.
