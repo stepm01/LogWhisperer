@@ -66,6 +66,8 @@ Datasets and model files are never committed; scripts recreate them (`scripts/RE
 | 5 Timeline | `test_histogram.py`, `test_histogram_flagged.py`, `test_anomaly_timestamps.py`, `test_timeline.py`, `TimelineChart.test.tsx`, `LogTimeline.test.tsx`, `TimelineSelection.test.tsx`, `timelineRange.test.ts`, `LogsPage.range.test.tsx` | Drag to filter on the demo file |
 | 6 Accuracy | `eval/tests/test_report.py`, `test_run.py`, `test_scoring.py`, `test_accuracy_api.py`, `AccuracyPage.test.tsx` | Report on the 65 questions |
 | 7 Summaries | `test_summary.py`, `test_summary_api.py`, `test_summary_storage.py`, Explain tests in `LogsPage.test.tsx` | Hand check of 10 blocks (#111) |
+| 9 Custom charts | `test_histogram_group_by.py`, `TimelineSettings.test.tsx`, `TimelineChart.test.tsx` | Scenarios 11 and 12 |
+| 10 Our model | `test_our_model.py`, `test_ask.py`, `training/tests/`, `AskPanel.test.tsx` | 65-question comparison (#193), scenario 10 |
 | 8 BGL | `test_bgl_parsing.py`, `test_bgl_events.py`, `test_anomaly_bgl.py`, `training/tests/test_bgl.py`, `test_bgl_v2.py`, `scripts/tests/test_make_bgl_sample.py`, `LogsPage.bgl.test.tsx`, `BglScreens.test.tsx`, `levels.test.ts` | `bgl_v1` F1, BGL demo upload |
 
 ## Entry and exit criteria

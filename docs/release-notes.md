@@ -15,7 +15,7 @@ LogWhisperer reads a system log, flags what looks unusual, and answers questions
 - **BGL logs (Story 8):** BGL is parsed, matched to 120 event templates, scored per node, and shown with BGL's own levels and "Unusual nodes".
 - **Our fine-tuned model (Story 10):** the question box's **Query model** selector can use our own fine-tuned model (Qwen2.5-Coder-1.5B + LoRA) to write the query, run on your machine with `training/serve_query_model.py`. The API model stays the default: on the 65 evaluation questions it scored 64/65 and ours 33/65, at about a third of the cost.
 
-Story 9 (custom charts) is partial: its backend grouping (#195, `group_by` on the histogram) is merged and passed system test scenario 11 on `f0a0580`. The chart controls (#186) are in review and saved chart choices (#149) haven't started, so the story isn't shipped yet. It will be listed here only if it is merged, checked on the final candidate and accepted. See the [release summary](release-summary.md).
+Story 9 (custom charts) is partial. Its backend grouping (#195, `group_by` on the histogram) passed scenario 11 on `f0a0580`. The chart's **Bucket size** and **Chart: Lines / Bars** controls (#186) merged on November 30 and passed scenario 12 on `86f8e2a`. Keeping those choices (#149) isn't merged, so the story isn't accepted yet. See the [release summary](release-summary.md).
 
 ## Results
 
@@ -39,7 +39,8 @@ See the [release summary](release-summary.md#known-bugs-and-problems) for the fu
 - The HDFS model gives more false flags on files cut through blocks. Use whole-block files.
 - The BGL detector misses failure types it never saw in training (test recall 0.574).
 - The BGL end-of-minute time filter can miss lines in the last second of the selected minute.
-- On `main` the timeline's flag markers can overlap when many buckets are flagged. #186 replaces them with a strip.
+- Chart choices (bucket size, lines or bars) reset when the page reloads (#149).
+- On BGL files the note under the chart still says "blocks" instead of "nodes".
 - Asking questions needs a Claude API key in `.env`.
 - Our fine-tuned model answers about half the questions correctly (none of the "when" questions) and needs its own server running. Keep the API model for real use.
 - After frontend dependencies change, refresh the Docker frontend volume (see the README).

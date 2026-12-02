@@ -64,10 +64,10 @@ Results are updated at the end of every sprint in [`docs/results.md`](docs/resul
 | Name | GitHub | Scrum role | Focus area |
 |---|---|---|---|
 | Stepan | [@stepm01](https://github.com/stepm01) | Product Owner | Product, ML |
-| Gantamir | [@Gantaaa](https://github.com/Gantaaa) | Scrum Master, Sprint 1 | [area] |
-| Andre | [@Andre-831](https://github.com/Andre-831) | Scrum Master, Sprint 2 | [area] |
-| Austin | [@austinlien](https://github.com/austinlien) | Scrum Master, Sprint 3 | [area] |
-| Stanley | [@stanleys12](https://github.com/stanleys12) | Scrum Master, Sprint 4 | [area] |
+| Gantamir | [@Gantaaa](https://github.com/Gantaaa) | Scrum Master, Sprint 1 | Setup, Docker, CI, anomaly scoring, ask endpoint, BGL scoring |
+| Andre | [@Andre-831](https://github.com/Andre-831) | Scrum Master, Sprint 2 | Backend skeleton, parsing, upload, BGL parser, summaries |
+| Austin | [@austinlien](https://github.com/austinlien) | Scrum Master, Sprint 3 | OpenSearch, logs endpoint, timeline, event matching, release |
+| Stanley | [@stanleys12](https://github.com/stanleys12) | Scrum Master, Sprint 4 | Frontend, LSTM, evaluation runner, training pairs, model comparison |
 
 ## How we work
 

@@ -2,7 +2,7 @@
 
 **Product:** LogWhisperer · **Team:** LogWhisperer (Andre, Austin, Gantamir, Stanley, Stepan) · **Date:** November 30, 2026
 
-November 30, 2026. Stories 1–8 checked on `main` at `d0e9cb7`. Stories 1–4 were accepted in earlier sprints, Stories 5–8 by the Product Owner on November 29, and Story 10 on November 30 after #182 and #192 merged (`main` at `e990041`). Story 9 is in progress until Sprint 4 ends on Tuesday, December 1. On November 30 all stories were rechecked as user scenarios on the release candidate `f0a0580`, and all 11 passed ([test report](test-report.md#system-test-scenarios-on-the-release-candidate)). v1.0 is not published yet.
+November 30, 2026. Stories 1–8 checked on `main` at `d0e9cb7`. Stories 1–4 were accepted in earlier sprints, Stories 5–8 by the Product Owner on November 29, and Story 10 on November 30 after #182 and #192 merged (`main` at `e990041`). Story 9 is partial until Sprint 4 ends on Tuesday, December 1. On November 30 all stories were rechecked as user scenarios on the release candidate `f0a0580`, and all 11 passed ([test report](test-report.md#system-test-scenarios-on-the-release-candidate)). After #186 merged, the new candidate `main` at `86f8e2a` passed scenario 12 (chart settings) and every unit test. v1.0 is not published yet.
 
 Related: [release plan](release-plan.md) · [release notes](release-notes.md) · [test report](test-report.md) · [user guide](user-guide.md) · [results](results.md)
 
@@ -101,14 +101,16 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | Detector is evaluated on a BGL test split and F1 is recorded | ✅ | `bgl_v1` test: v1 F1 0.107, **v2 F1 0.678** ([results](results.md)) |
 | The UI works without changes for BGL logs | ✅ | Same screens: BGL levels, "Unusual nodes", 3,091 flagged nodes, timeline, Ask |
 
-### Story 9: Customize dashboard charts (5 pts, Could): in progress, not shipped yet
+### Story 9: Customize dashboard charts (5 pts, Could): partial, 2 of 4 criteria met; not accepted yet
+
+*As an on-call engineer, I want to choose what the dashboard charts show, so that I can look at the data the way my incident needs.*
 
 | Criterion | | Status |
 |---|---|---|
 | I can pick the field to group by | ◐ | Backend `group_by` merged and tested (#195, scenario 11); the chart picker isn't built |
-| I can pick line or bar chart | ◐ | Built in #186, waiting for review; not on the tested candidate |
-| I can pick the time bucket size | ◐ | Built in #186, waiting for review; not on the tested candidate |
-| My choices persist while I use the app | ❌ | Assigned for the rest of Sprint 4 (#149) |
+| I can pick line or bar chart | ✅ | **Chart: Lines / Bars** (#186, merged); scenario 12 on `86f8e2a` |
+| I can pick the time bucket size | ✅ | **Bucket size: Auto, 1 minute … 1 day** (#186, merged); scenario 12 on `86f8e2a` |
+| My choices persist while I use the app | ❌ | Not built: #149 is open. Choices reset when the page reloads |
 
 ### Story 10: Use our fine-tuned model and compare it (8 pts, Could): accepted November 30
 
@@ -128,7 +130,7 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 | 2 | **BGL detector recall is 0.574** on the test split. New failure types that never appeared in training (for example events B32 and B34) are not flagged. | Some real BGL failures aren't flagged | Results are documented; retraining on more recent data is backlog |
 | 3 | **The HDFS model judges whole blocks.** Uploads cut through blocks, such as the first 100k lines of the raw log, get more false flags (about 8% flagged, a quarter of them real). | False flags on partial files | Use whole-block files such as `hdfs_demo.log` |
 | 4 | **Accuracy page shows only the HDFS detector splits.** The BGL scores are in `docs/results.md` but not in the report. | BGL accuracy isn't visible in the app | Backlog: add `bgl_v1` to `eval.report` |
-| 5 | **Timeline markers on `main`:** numbered diamonds overlap when many buckets have flags, and the legend says "Flagged blocks" on BGL files. | Cluttered chart | Fixed in #186 (flag strip, "Flagged nodes"), waiting for review |
+| 5 | **Timeline wording on BGL files:** the legend now says "Flagged nodes" (#186), but the note under the chart still says "Flagged blocks are counted…". | Wording only | Read "blocks" as nodes on BGL files. Fix the note (backlog) |
 | 6 | **"Only lines in flagged blocks"** works for at most 200 blocks; `bgl_demo.log` has 3,091 flagged nodes, so the toggle is unavailable there. | Can't show all flagged BGL lines at once | Choose one node in Unusual nodes |
 | 7 | **1 of 65 evaluation questions is answered wrong** in the latest run (a count question: counts 25/26). | Some answers are wrong | Cited lines and the query are always shown, so answers can be checked |
 | 8 | **One of 7 hand-checked summaries** attributed a deleted replica to a node its cited lines don't name. | A summary claim can overreach | Citations are shown; check the cited lines |
@@ -140,7 +142,8 @@ Related: [release plan](release-plan.md) · [release notes](release-notes.md) ·
 
 | Item | Source | Priority |
 |---|---|---|
-| Anything from Story 9 that isn't finished and accepted by December 1: a group-by picker on the chart (the backend is merged in #195), chart settings (#148 / #186), saved chart choices (#149) | Story 9 | Could |
+| Finish Story 9: keep chart choices while using the app (#149) and add a group-by picker on the chart (the backend is merged in #195) | Story 9 | Could |
+| Say "nodes" instead of "blocks" in the note under the BGL chart | Known problem 5 | Could |
 | Retrain our model with time and yes/no questions to close the gap with the API model (33/65 vs 64/65) | Known problem 11 | Could |
 | Fix the BGL end-of-minute time filter | Known problem 1 | Should |
 | Raise BGL recall: train on more recent data or add a sequence model | Known problem 2 | Should |
