@@ -87,9 +87,9 @@ We follow Scrum, as taught in CSE 115A:
 | 1 | Upload, browse and filter logs, plus project setup | #1, #2 | Accepted |
 | 2 | Flag unusual logs and answer plain-English questions | #3, #4 | Groundwork; stories finished in Sprint 3 |
 | 3 | Finish detection and answers, then the timeline | #3, #4, #5, #6, #7 | #3 and #4 accepted; #5–#7 finished in Sprint 4 |
-| 4 | Second log format, custom charts, fine-tuned model; release | #5–#10 | #5–#8 and #10 accepted; #9 in progress |
+| 4 | Second log format, custom charts, fine-tuned model; release | #5–#10 | #5–#10 accepted |
 
-**v1.0 is planned for the end of Sprint 4 (Tuesday, December 1, 2026); it is not published yet.** Release documents:
+**v1.0 was released on December 2, 2026** ([GitHub release](https://github.com/stepm01/LogWhisperer/releases/tag/v1.0), tag `v1.0` on `2cbd96e`). Release documents:
 
 - [Release summary](docs/release-summary.md): stories and acceptance criteria, known problems, product backlog
 - [Release notes](docs/release-notes.md) and [release plan](docs/release-plan.md)

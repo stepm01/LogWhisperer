@@ -37,6 +37,8 @@ If time runs short, **cut Story 10 first, then Story 9** ([decisions.md §1](dec
 
 **Update November 30, evening:** #186 (bucket size, lines or bars, flagged strip) merged. The new candidate `main` at `86f8e2a` passed system test scenario 12 and every unit test. Story 9 now meets 2 of 4 criteria; saved chart choices (#149) are still open.
 
+**Update December 2:** #149 merged on December 1 and Story 9 was closed on December 2. The branch `release/v1.0` and tag `v1.0` were created on `main` at `2cbd96e` (CI green) and the [GitHub release](https://github.com/stepm01/LogWhisperer/releases/tag/v1.0) was published.
+
 ## Release criteria
 
 A release candidate on `main` ships when all of these hold:

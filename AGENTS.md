@@ -11,15 +11,11 @@ LogWhisperer is a web app that reads system logs, spots what went wrong, and ans
 **Sprint goal:** ship the release (#155) with BGL logs working end to end
 (Story #8) and the Sprint 3 carry-over finished (Stories #5, #6 and #7).
 
-**Where that stands on 2026-11-30:** Stories #5, #6, #7 and #8 were accepted on
-2026-11-29, and Story #10 (our fine-tuned model) on 2026-11-30. The release
-slipped from Sunday 2026-11-29 to **Tuesday 2026-12-01**
-([docs/release-plan.md](docs/release-plan.md)); v1.0 is not published yet.
-**Story #9 (custom charts) is the only story still open**, with #147 and #148
-merged and **#149 (keep chart choices while using the app, Austin)** the one
-remaining task. The Sprint 4 planning (#137) and Scrum (#138) issues close
-after the sprint review and retrospective on Tuesday 2026-12-01. Nothing is
-left to cut.
+**Where that stands on 2026-12-02:** all ten stories are done. Stories #5–#8
+were accepted on 2026-11-29, Story #10 on 2026-11-30, and Story #9 was closed
+on 2026-12-02 after #149 merged. **v1.0 is released**: tag `v1.0` and branch
+`release/v1.0` on `2cbd96e`, [GitHub release](https://github.com/stepm01/LogWhisperer/releases/tag/v1.0). The group-by picker on the
+chart is in the backlog.
 
 Stanley is Scrum Master. Planning and decisions are in
 [#137](https://github.com/stepm01/LogWhisperer/issues/137). Read
@@ -31,9 +27,9 @@ for stand-ups and the burnup. Estimates are planning allowances, not time spent.
 | Person | GitHub | Sprint 4 work, in order |
 |---|---|---|
 | Gantamir | @Gantaaa | all done: #143, #139, #115, #114, #145, #152, and #147 from Story 9 |
-| Austin | @austinlien | done: #99, #100, #142, #153, #155. **Left: #149** (Story 9) |
+| Austin | @austinlien | all done: #99, #100, #142, #153, #155, and #149 from Story 9 |
 | Andre | @Andre-831 | all done: #140, #141, #126, #109, #101 |
-| Stanley (Scrum Master) | @stanleys12 | done: #150, #146, #154. **Left: #137 and #138**, which close after the review and retrospective |
+| Stanley (Scrum Master) | @stanleys12 | all done: #150, #146, #154, #137, #138 |
 | Stepan (Product Owner) | @stepm01 | all done: #105, #144, #151, and #148 from Story 9 |
 
 **Issue names** follow one pattern: `Sprint N · Type – Title`.

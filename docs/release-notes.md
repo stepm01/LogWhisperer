@@ -1,6 +1,6 @@
 # v1.0 release notes
 
-Planned release date: Tuesday, December 1, 2026 (end of Sprint 4). **Not published yet.** Last tested candidate: `main` at `f0a0580` (November 30, after #182, #192, #194 and #195), where all 11 system test scenarios pass, Story 10 included; see the [test report](test-report.md#system-test-scenarios-on-the-release-candidate). The first full check, on `d0e9cb7` (November 29), is kept in the same report. The final candidate is retested before publishing. Prepared by Austin for #155; updated November 29 and 30 with the merged scope.
+Released December 2, 2026: [GitHub release](https://github.com/stepm01/LogWhisperer/releases/tag/v1.0), tag `v1.0` and branch `release/v1.0` on `main` at `2cbd96e`. Earlier tested candidate: `main` at `f0a0580` (November 30, after #182, #192, #194 and #195), where all 11 system test scenarios pass, Story 10 included; see the [test report](test-report.md#system-test-scenarios-on-the-release-candidate). The first full check, on `d0e9cb7` (November 29), is kept in the same report. The final candidate is retested before publishing. Prepared by Austin for #155; updated November 29 and 30 with the merged scope.
 
 ## What's in v1.0
 
@@ -15,7 +15,7 @@ LogWhisperer reads a system log, flags what looks unusual, and answers questions
 - **BGL logs (Story 8):** BGL is parsed, matched to 120 event templates, scored per node, and shown with BGL's own levels and "Unusual nodes".
 - **Our fine-tuned model (Story 10):** the question box's **Query model** selector can use our own fine-tuned model (Qwen2.5-Coder-1.5B + LoRA) to write the query, run on your machine with `training/serve_query_model.py`. The API model stays the default: on the 65 evaluation questions it scored 64/65 and ours 33/65, at about a third of the cost.
 
-Story 9 (custom charts) is partial. Its backend grouping (#195, `group_by` on the histogram) passed scenario 11 on `f0a0580`. The chart's **Bucket size** and **Chart: Lines / Bars** controls (#186) merged on November 30 and passed scenario 12 on `86f8e2a`. Keeping those choices (#149) isn't merged, so the story isn't accepted yet. See the [release summary](release-summary.md).
+- **Custom charts (Story 9):** pick **Chart: Lines / Bars** and the **Bucket size** (#186), and the choices are kept after a reload or in another file (#149, merged December 1). Grouping by level, component or event is in the histogram API (#195); a picker for it on the chart is in the backlog. See the [release summary](release-summary.md).
 
 ## Results
 
@@ -61,7 +61,7 @@ Ports: frontend 5173, backend 8000, OpenSearch 9200. The [user guide](user-guide
 
 | Field | Value |
 |---|---|
-| Release commit / `v1.0` tag | Set when the branch `release/v1.0` and tag `v1.0` are created from the accepted `main` commit |
+| Release commit / `v1.0` tag | `2cbd96e` (branch `release/v1.0` and tag `v1.0`, December 2, 2026) |
 | Product Owner acceptance | At the Sprint 4 review, recorded in [sprint-4-scrum.md](sprint-4-scrum.md) |
 | Fresh-clone check | Ran on November 29 (Stepan) with prebuilt images and copied model files, so the README-only gate is still open; see the [test report](test-report.md#3-fresh-clone-check-docker-compose-readme-only) |
-| GitHub release URL | Added after publishing |
+| GitHub release URL | <https://github.com/stepm01/LogWhisperer/releases/tag/v1.0> |

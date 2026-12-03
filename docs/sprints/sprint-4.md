@@ -88,10 +88,11 @@
 | Nov 25 | Story 9 ships partially: line or bar and bucket size (#148 / #186); group by (#147) and saved choices (#149) go to the backlog |
 | Nov 29 | Stories 5–8 accepted. Sprint 4 runs until Tuesday, December 1, so Stories 9 and 10 continue: #147 and #149 assigned again, and #152 reassigned to Stepan |
 | Nov 30 | Story 10 accepted; the API model stays the default. #126 closed as already done by #120 |
+| Dec 2 | Story 9 closed after #149 merged on December 1; v1.0 released from `2cbd96e` |
 
 **Not finished.**
 
-- **Story 9:** the backend grouping (#195, Gantamir) merged on November 30 and passed its system test. #186 (bucket size, lines or bars, and a flagged-block strip) merged on November 30 after Stanley's and Austin's reviews, and passed scenario 12 on `86f8e2a`. #149 (Austin) is still open.
+- **Story 9:** the backend grouping (#195, Gantamir) merged on November 30 and passed its system test. #186 (bucket size, lines or bars, and a flagged-block strip) merged on November 30 after Stanley's and Austin's reviews, and passed scenario 12 on `86f8e2a`. #149 (Austin) merged on December 1, and Story 9 was closed on December 2. The group-by picker on the chart is in the backlog.
 
 **Review bottleneck.** On November 28, nine pull requests were waiting for review or merge. Most were reviewed and merged on November 29.
 
